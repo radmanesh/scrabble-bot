@@ -147,7 +147,7 @@ def test_a_move_on_a_mystery_square_asks_which_reward(
     gid = mystery_game(client)
     page = place_abs(client, gid)
     assert "which reward did you get?" in page and 'name="reward-5-5"' in page
-    assert "<b>13 points</b>" in page  # BAS 6 + SCOT 7, the mystery square counting as plain
+    assert "<b>23 points</b>" in page  # SCOT 7 + BAS 16 (14 with B on a TL, 18 on a TW)
 
 
 def test_the_chosen_reward_is_scored_and_saved_with_the_turn(

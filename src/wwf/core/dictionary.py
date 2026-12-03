@@ -8,12 +8,14 @@ import json
 import os
 import pickle
 import threading
+import time
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
 
 CACHE_VERSION = 2
+SHARED_REFRESH_S = 30.0  # how often words learned elsewhere are fetched
 
 
 class TrieNode:
@@ -28,6 +30,16 @@ class Dictionary(Protocol):
     def contains(self, word: str) -> bool: ...
     def root(self) -> TrieNode: ...
     def __len__(self) -> int: ...
+
+
+class SharedWords(Protocol):
+    """Learned words kept somewhere every server instance can see them.
+
+    Implementations report their own failures: `words` returns what it can and `add` does not
+    raise, so a store that is down never stops a game."""
+
+    def words(self, dictionary_id: str) -> Iterable[str]: ...
+    def add(self, dictionary_id: str, words: Iterable[str]) -> None: ...
 
 
 class TrieDictionary:
@@ -106,11 +118,14 @@ def _load(path: Path, cache_dir: Path | None) -> TrieDictionary:
         dictionary = TrieDictionary(f)
 
     if cache_path is not None:
-        cache_path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = cache_path.with_suffix(".tmp")
-        with tmp.open("wb") as f:
-            pickle.dump(dictionary, f, protocol=pickle.HIGHEST_PROTOCOL)
-        tmp.replace(cache_path)
+        try:
+            cache_path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = cache_path.with_suffix(".tmp")
+            with tmp.open("wb") as f:
+                pickle.dump(dictionary, f, protocol=pickle.HIGHEST_PROTOCOL)
+            tmp.replace(cache_path)
+        except OSError:
+            pass  # read-only disk (a hosted deploy): the cache is only a speed-up
     return dictionary
 
 
@@ -142,6 +157,7 @@ class DictionaryRegistry:
         infos: list[DictionaryInfo],
         default_id: str,
         cache_dir: Path | None = None,
+        shared: SharedWords | None = None,
     ) -> None:
         self._infos = {i.id: i for i in infos}
         if default_id not in self._infos:
@@ -151,6 +167,8 @@ class DictionaryRegistry:
         self.default_id = default_id
         self._cache_dir = cache_dir
         self._loaded: dict[str, TrieDictionary] = {}
+        self.shared = shared
+        self._fetched: dict[str, float] = {}  # when each list's shared words were last read
         self._lock = threading.Lock()
 
     def infos(self) -> list[DictionaryInfo]:
@@ -169,10 +187,28 @@ class DictionaryRegistry:
         with self._lock:
             if did not in self._loaded:
                 self._loaded[did] = load_dictionary(info.path, self._cache_dir)
-            return self._loaded[did]
+            dictionary = self._loaded[did]
+        self._merge_shared(did, dictionary)
+        return dictionary
+
+    def _merge_shared(self, did: str, dictionary: TrieDictionary) -> None:
+        """Take in the words learned by other server instances, at most every so often."""
+        if self.shared is None:
+            return
+        now = time.monotonic()
+        with self._lock:
+            last = self._fetched.get(did)
+            if last is not None and now - last < SHARED_REFRESH_S:
+                return
+            self._fetched[did] = now
+        words = list(self.shared.words(did))  # outside the lock: this may be a network call
+        with self._lock:
+            for word in words:
+                dictionary.add(word)
 
     def learn(self, dictionary_id: str | None, words: Iterable[str]) -> list[str]:
-        """Add words to a word list, in memory and in its file, for future use.
+        """Add words to a word list, in memory, in its file and in the shared store if there is
+        one, for future use.
 
         Returns the words that were new. The file gains one lowercase word per line."""
         did = dictionary_id or self.default_id
@@ -180,18 +216,26 @@ class DictionaryRegistry:
         with self._lock:
             added = [w.strip().lower() for w in words if dictionary.add(w)]
             if added:
-                with self._infos[did].path.open("rb+") as f:
-                    lead = b""
-                    if f.seek(0, os.SEEK_END):
-                        f.seek(-1, os.SEEK_END)
-                        if f.read(1) != b"\n":
-                            lead = b"\n"
-                    f.write(lead + "".join(f"{w}\n" for w in added).encode())
+                try:
+                    with self._infos[did].path.open("rb+") as f:
+                        lead = b""
+                        if f.seek(0, os.SEEK_END):
+                            f.seek(-1, os.SEEK_END)
+                            if f.read(1) != b"\n":
+                                lead = b"\n"
+                        f.write(lead + "".join(f"{w}\n" for w in added).encode())
+                except OSError:
+                    pass  # read-only disk: the shared store, if any, is what lasts
+        if added and self.shared is not None:
+            self.shared.add(did, added)
         return added
 
 
 def load_dictionary_registry(
-    config_path: Path, dictionaries_dir: Path, cache_dir: Path | None = None
+    config_path: Path,
+    dictionaries_dir: Path,
+    cache_dir: Path | None = None,
+    shared: SharedWords | None = None,
 ) -> DictionaryRegistry:
     data: dict[str, Any] = {}
     if config_path.exists():
@@ -227,13 +271,13 @@ def load_dictionary_registry(
     if not infos:
         raise DictionaryError(f"no word lists found in {dictionaries_dir}")
     default_id = os.environ.get("WWF_DICTIONARY") or str(data.get("default", infos[0].id))
-    return DictionaryRegistry(infos, default_id, cache_dir)
+    return DictionaryRegistry(infos, default_id, cache_dir, shared)
 
 
-def default_dictionary_registry() -> DictionaryRegistry:
+def default_dictionary_registry(shared: SharedWords | None = None) -> DictionaryRegistry:
     """Registry built from config/dictionaries.json and assets/dictionaries/."""
     from wwf.core.config import cache_dir, config_dir, dictionaries_dir
 
     return load_dictionary_registry(
-        config_dir() / "dictionaries.json", dictionaries_dir(), cache_dir()
+        config_dir() / "dictionaries.json", dictionaries_dir(), cache_dir(), shared
     )

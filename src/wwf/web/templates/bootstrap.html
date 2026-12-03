@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WWF Solver</title>
+  <link rel="stylesheet" href="/static/board.css">
+</head>
+<body>
+  <main>
+    <p id="bootstrap-status" role="status">Opening your games…</p>
+    <noscript><p class="notice error">WWF Solver keeps your games in this browser, so it needs
+      JavaScript.</p></noscript>
+  </main>
+  <script>
+    // The service worker adds your games to each request. Install it, then load this page again.
+    (async function () {
+      const status = document.getElementById("bootstrap-status");
+      const tries = Number(sessionStorage.getItem("wwf.bootstrap") || 0);
+      try {
+        if (!("serviceWorker" in navigator) || !window.indexedDB) throw new Error("unsupported");
+        await navigator.serviceWorker.register("/sw.js");
+        await navigator.serviceWorker.ready;
+        if (tries >= 3) throw new Error("not controlled");
+        sessionStorage.setItem("wwf.bootstrap", String(tries + 1));
+        location.reload();
+      } catch (e) {
+        sessionStorage.removeItem("wwf.bootstrap");
+        status.textContent = "This browser can't keep your games here. Try a normal (not " +
+          "private) window in an up-to-date browser.";
+      }
+    })();
+  </script>
+</body>
+</html>

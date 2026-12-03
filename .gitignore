@@ -16,3 +16,5 @@ assets/archive/*
 
 # saved games (one JSON file each, plus the latest picture)
 data/
+.vercel
+.env*

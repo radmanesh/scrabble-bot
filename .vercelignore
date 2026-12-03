@@ -1,0 +1,7 @@
+tests
+data
+docs
+assets/archive
+.venv
+.cache
+.vscode

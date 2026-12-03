@@ -70,9 +70,12 @@ and decides the board it shows, how moves are scored and which layout the pictur
   dropdown to correct the choice (and to set it for a board typed in). After that it is fixed.
 - **Mystery squares (`?`):** playing on one earns a random reward: Double, Triple or Quadruple
   Letter, Double, Triple or Quadruple Word, Points Plus (+10 to the move), Powerful Tile or Fire
-  Tile (both only change your rack's tile values). The odds are not known, so no average is
-  guessed. A suggestion's score counts a mystery square as plain and, when the move lands on one,
-  adds "up to N", the best any reward could give. Such a suggestion is put on the board rather than
+  Tile (both only change your rack's tile values). The odds are not known, so a mystery
+  square is valued as the average of a triple letter and a triple word square: a move covering one
+  is scored both ways and the two scores averaged (rounded half up; with several mystery squares,
+  every combination). That average ranks the suggestions and is the score shown until you say which
+  reward you got. When the move lands on one, a suggestion also adds "up to N", the best any
+  reward could give. Such a suggestion is put on the board rather than
   recorded straight away: the open turn then asks which reward you got for each mystery square, and
   the score updates when you press Save. The reward is kept with the confirmed turn (and comes back
   if you undo it). Powerful and Fire Tile are accepted but score nothing, and their effect on your
@@ -311,6 +314,42 @@ Pass `--fixtures DIR` (the archive) or `--games DIR` to use other folders. The m
 the first command once labelled pictures are in place. Without a model, the app still works, but
 you type boards in by hand.
 
+## Hosting on Vercel
+
+The hosted app has no accounts and keeps no games. Each person's games and pictures are in their
+own browser (IndexedDB). A service worker (`static/sw.js`) sends the games a page needs with each
+request, `wwf.api.browser_store` runs the ordinary route against them, and the reply carries back
+what changed.
+
+**Deploying.** Deploy from your machine with the Vercel CLI, not from Git: the trained reader
+(`assets/models/reader.npz`) is not in Git, and without it pictures are not read.
+
+1. `npx vercel link` to create or choose the project.
+2. In the project's **Storage** tab, add an **Upstash Redis** database and connect it to the
+   project. This is where forced words are kept.
+3. `npx vercel --prod`.
+4. Open `/api/v1/health` on the deployed address. `model_loaded` and `shared_words` should both
+   be `true`.
+
+**Differences from running it yourself:**
+
+- **Forced words are shared by everyone** who uses the deploy, in Redis sets named
+  `wwf:words:<dictionary id>`. Other server instances see a new word within 30 seconds. To remove
+  one, use `SREM` in the Upstash console (it stays known until the server restarts). They are not
+  copied back into `assets/dictionaries/`.
+- **The reader does not learn.** It reads with the model you deployed. To update it, retrain
+  locally and deploy again.
+- **Pictures are limited to 3 MB**, because Vercel limits the size of a request. The page shrinks
+  larger ones before sending.
+- **JavaScript is required**, and a private window may not be able to keep games.
+- **Games can be lost** if the browser's data is cleared, and Safari may clear it after about a
+  week without a visit. **Export games** and **Import games** on the home page make a copy or
+  move games to another device. Games saved by `wwf-serve` in `data/games/` are not carried over.
+- **Anyone with the address can use it**, including adding shared words.
+- Times and default game names are in UTC.
+
+To try this mode locally: `WWF_STORAGE=browser uv run wwf-serve`.
+
 ## Health check
 
 `GET /api/v1/health` returns `{status, dictionary_id, dictionary_words, model_loaded, games}`.
@@ -387,7 +426,7 @@ Bonus squares come from the layout in `config/wwf_current.json` (see the configu
 | `d` | double letter |
 | `Q` | quadruple word (Super Score only) |
 | `q` | quadruple letter (Super Score only) |
-| `?` | mystery square (Super Score only; scores as a plain square) |
+| `?` | mystery square (Super Score only; scores as the average of a triple letter and a triple word) |
 | `*` | centre (no bonus in WWF) |
 | `.` | no bonus |
 
@@ -660,6 +699,8 @@ This file is described under [Dictionaries](#dictionaries).
 | `WWF_DICTIONARY` | Default dictionary id |
 | `WWF_GAMES_DIR` | Where saved games live (default `data/games`) |
 | `WWF_BOARD_CONFIG` | Board config file in `config/` to use, e.g. `wwf_classic.json` |
+| `WWF_STORAGE` | `browser` keeps games in each user's browser ([Hosting on Vercel](#hosting-on-vercel)) |
+| `KV_REST_API_URL`, `KV_REST_API_TOKEN` | Redis for shared forced words (`UPSTASH_REDIS_REST_URL` and `_TOKEN` also work) |
 
 ## Adding a solver
 

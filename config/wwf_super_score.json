@@ -1,7 +1,7 @@
 {
   "name": "wwf_super_score",
   "mode": "super_score",
-  "description": "Super Score board, read from a screenshot on 2026-10-23. The centre square was covered by tiles; it is assumed to carry no bonus. Mystery squares (?) give a random reward that cannot be known ahead, so they score as plain squares.",
+  "description": "Super Score board, read from a screenshot on 2026-10-23. The centre square was covered by tiles; it is assumed to carry no bonus. Mystery squares (?) give a random reward that cannot be known ahead, so they are valued as the average of a triple letter and a triple word square.",
   "size": 15,
   "center": [
     7,
@@ -15,7 +15,7 @@
     "t": "triple letter",
     "d": "double letter",
     "q": "quadruple letter",
-    "?": "mystery (random reward, scored as plain)",
+    "?": "mystery (random reward, scored as the average of TL and TW)",
     "*": "centre (no bonus)"
   },
   "layout": [

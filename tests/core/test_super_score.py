@@ -53,9 +53,19 @@ def test_quadruple_letter(sup: BoardConfig) -> None:
     assert s.total == 10 * 4 + 1 + 8 * 4
 
 
-def test_mystery_square_scores_as_plain(sup: BoardConfig) -> None:
+def test_mystery_square_scores_as_the_average_of_tl_and_tw(sup: BoardConfig) -> None:
     board = Board.empty(sup)
-    assert score_move(board, word_move(board, 1, 0, "CAT"), sup).total == 4 + 1 + 1  # (1,1) is "?"
+    move = word_move(board, 1, 0, "CAT")  # the A lands on the "?" at (1,1)
+    s = score_move(board, move, sup)
+    assert (4 + 1 * 3 + 1 + 6 * 3) / 2 == 13 == s.total  # TL gives 8, TW gives 18
+    assert [w.points for w in s.words] == [13]
+
+
+def test_fast_scorer_agrees_on_mystery_squares(sup: BoardConfig) -> None:
+    board = Board.empty(sup)
+    move = word_move(board, 1, 0, "CAT")
+    raw = [(p.row, p.col, p.tile.letter, p.tile.is_blank) for p in move.placements]
+    assert score_raw(board, raw, sup) == score_move(board, move, sup).total
 
 
 def test_quadruple_squares_only_count_for_new_tiles(sup: BoardConfig) -> None:

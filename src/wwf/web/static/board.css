@@ -431,3 +431,6 @@ select { max-width: 100%; }
   .game-card { flex-direction: column; }
   .card-board { flex-basis: auto; width: min(100%, 300px); }
 }
+
+/* browser storage: export and import, under the games */
+#backup { margin-top: 14px; }

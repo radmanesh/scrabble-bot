@@ -22,6 +22,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from wwf.api.schemas import HealthResponse
 from wwf.api.services import ApiError, Recognizer, Services, Settings
+from wwf.api.shared_words import shared_words_from_env
 from wwf.core.config import assets_dir, load_board_config, project_root
 from wwf.core.dictionary import DictionaryRegistry, default_dictionary_registry
 from wwf.solvers.registry import SolverRegistry, load_registry
@@ -29,10 +30,14 @@ from wwf.solvers.registry import SolverRegistry, load_registry
 log = logging.getLogger("wwf.api")
 WEB_DIR = Path(__file__).resolve().parents[1] / "web"
 API_PREFIX = "/api/v1"
+SERVICES_SCOPE_KEY = "wwf.services"
+# Hosts limit request and response bodies (Vercel: 4.5 MB), and a picture travels in both.
+BROWSER_MAX_UPLOAD_BYTES = 3_000_000
 
 
 def services(request: Request) -> Services:
-    svc: Services = request.app.state.services
+    # browser storage gives each request its own copy holding that user's games
+    svc: Services = request.scope.get(SERVICES_SCOPE_KEY) or request.app.state.services
     return svc
 
 
@@ -69,21 +74,36 @@ def create_app(
     if settings is None:
         # The real server (wwf-serve): read pictures with the trained board reader. Tests pass
         # their own Settings and so never load or retrain the real model.
-        games = os.environ.get("WWF_GAMES_DIR")
-        settings = Settings(
-            model_path=assets_dir() / "models" / "reader.npz",
-            games_dir=Path(games) if games else project_root() / "data" / "games",
-            archive_dir=assets_dir() / "archive",
-        )
+        # WWF_STORAGE=browser is for a hosted deploy: each user's games stay in their browser.
+        model_path = assets_dir() / "models" / "reader.npz"
+        if os.environ.get("WWF_STORAGE") == "browser":
+            settings = Settings(
+                model_path=model_path,
+                browser_storage=True,
+                retrain=False,
+                max_upload_bytes=BROWSER_MAX_UPLOAD_BYTES,
+            )
+        else:
+            games = os.environ.get("WWF_GAMES_DIR")
+            settings = Settings(
+                model_path=model_path,
+                games_dir=Path(games) if games else project_root() / "data" / "games",
+                archive_dir=assets_dir() / "archive",
+            )
     cfg = load_board_config()
     if recognizer is None and settings.model_path is not None:
         from wwf.api.vision_adapter import load_recognizer
 
         recognizer = load_recognizer(cfg, settings.model_path)
+    if dictionaries is None:
+        shared = shared_words_from_env()
+        if shared is None and settings.browser_storage:
+            log.warning("no Redis settings: forced words are forgotten when the server restarts")
+        dictionaries = default_dictionary_registry(shared)
     svc = Services(
         cfg=cfg,
         solvers=load_registry() if solvers is None else solvers,
-        dictionaries=default_dictionary_registry() if dictionaries is None else dictionaries,
+        dictionaries=dictionaries,
         settings=settings,
         recognizer=recognizer,
     )
@@ -151,6 +171,7 @@ def create_app(
             dictionary_words=len(svc.dictionaries.get(did)),
             model_loaded=svc.recognizer is not None,
             games=len(svc.games),
+            shared_words=svc.dictionaries.shared is not None,
         )
 
     from wwf.api import routes_game_pages, routes_web
@@ -158,6 +179,10 @@ def create_app(
     app.include_router(routes_web.router)
     app.include_router(routes_game_pages.router)
     app.mount("/static", StaticFiles(directory=WEB_DIR / "static"), name="static")
+    if settings.browser_storage:
+        from wwf.api import browser_store
+
+        browser_store.install(app, svc)
     return app
 
 

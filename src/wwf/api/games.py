@@ -244,6 +244,29 @@ class GameStore:
         path = folder / pic.file
         return path.read_bytes() if path.is_file() else None
 
+    # --- browser storage ----------------------------------------------------------------------
+    # A memory-only store filled from what one request brought and read back afterwards.
+
+    def restore(self, raw: dict[str, Any]) -> Game:
+        g = game_from_dict(raw)
+        # shown once, on the page after the redirect, which is a separate request
+        g.flash, g.notice = raw.get("flash"), raw.get("notice")
+        with self._lock:
+            self._games[g.id] = g
+        return g
+
+    def put_picture_bytes(self, game_id: str, picture_id: str, data: bytes) -> None:
+        self._memory_pictures[(game_id, picture_id)] = data
+
+    def memory_pictures(self) -> dict[tuple[str, str], bytes]:
+        return dict(self._memory_pictures)
+
+    def snapshot(self) -> dict[str, dict[str, Any]]:
+        """Every game as the browser keeps it."""
+        with self._lock:
+            games = list(self._games.values())
+        return {g.id: {**game_to_dict(g), "flash": g.flash, "notice": g.notice} for g in games}
+
     # --- persistence ------------------------------------------------------------------------
 
     def save(self, g: Game) -> None:

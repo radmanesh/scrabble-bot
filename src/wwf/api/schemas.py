@@ -189,3 +189,4 @@ class HealthResponse(Envelope):
     dictionary_words: int
     model_loaded: bool
     games: int
+    shared_words: bool = False  # forced words are saved for everyone

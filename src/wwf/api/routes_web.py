@@ -66,6 +66,7 @@ def _render(request: Request, name: str, status: int = 200, **ctx: Any) -> HTMLR
     ctx.setdefault("bonus_label", [[BONUS_LABELS[ch] for ch in row] for row in layout])
     ctx.setdefault("mode_labels", MODE_LABELS)
     ctx.setdefault("size", BOARD_SIZE)
+    ctx.setdefault("browser_storage", svc.settings.browser_storage)
     return templates.TemplateResponse(request, name, ctx, status_code=status)
 
 
@@ -109,7 +110,8 @@ async def read_upload(svc: Services, image: UploadFile) -> bytes:
 
 def upload_error(e: ApiError) -> str:
     if e.error == "image_too_large":
-        return "That image is over 10 MB. Try a screenshot instead of a photo, or resize it."
+        mb = e.detail["max_bytes"] / 1_000_000
+        return f"That image is over {mb:.0f} MB. Try a screenshot instead of a photo, or resize it."
     return "That file isn't an image we can read. Upload a PNG or JPEG screenshot."
 
 

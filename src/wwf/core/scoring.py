@@ -4,9 +4,10 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from itertools import product
 
-from wwf.core.board import Board, Tile
+from wwf.core.board import Board, Bonus, Tile
 from wwf.core.config import BoardConfig
 from wwf.core.dictionary import Dictionary
 from wwf.core.move import Direction, Move, word_extent
@@ -81,8 +82,38 @@ def _score_word(
 
 RawPlacement = tuple[int, int, str, bool]  # (row, col, letter, is_blank)
 
+# A mystery square's reward is random and unknown ahead of time. It is valued as the average of
+# these two bonuses: the move is scored once for each choice on every mystery square it covers.
+MYSTERY_STAND_INS = (Bonus.TL, Bonus.TW)
+
+
+def _mystery_scenarios(board: Board, cells: Sequence[tuple[int, int]]) -> list[Board]:
+    """The board with each covered mystery square standing in as TL or TW, every combination.
+    Empty when the move covers no mystery square."""
+    mystery = sorted({cell for cell in cells if board.bonus(*cell) is Bonus.MYSTERY})
+    if not mystery:
+        return []
+    return [
+        board.with_bonuses(dict(zip(mystery, combo, strict=True)))
+        for combo in product(MYSTERY_STAND_INS, repeat=len(mystery))
+    ]
+
+
+def _mean(values: Sequence[int]) -> int:
+    """Average, rounded half up (scores are whole points)."""
+    return (2 * sum(values) + len(values)) // (2 * len(values))
+
 
 def score_raw(board: Board, placements: Sequence[RawPlacement], cfg: BoardConfig) -> int:
+    """Total score of a move given as raw placements (see `_score_raw`); a move on a mystery
+    square is worth the average over what the square might turn out to be."""
+    scenarios = _mystery_scenarios(board, [(p[0], p[1]) for p in placements])
+    if not scenarios:
+        return _score_raw(board, placements, cfg)
+    return _mean([_score_raw(b, placements, cfg) for b in scenarios])
+
+
+def _score_raw(board: Board, placements: Sequence[RawPlacement], cfg: BoardConfig) -> int:
     """Total score of a move given as raw placements, without building any objects.
 
     Equal to `score_move(board, build_move(board, ...), cfg).total`; solvers use it to rank
@@ -134,6 +165,20 @@ def score_raw(board: Board, placements: Sequence[RawPlacement], cfg: BoardConfig
 
 
 def score_move(board: Board, move: Move, cfg: BoardConfig) -> ScoreBreakdown:
+    """The move's score. Squares it covers that are still mystery squares count as the average
+    of a triple letter and a triple word square (each word and the total averaged, rounded)."""
+    scenarios = _mystery_scenarios(board, [(p.row, p.col) for p in move.placements])
+    if not scenarios:
+        return _score_move(board, move, cfg)
+    parts = [_score_move(b, move, cfg) for b in scenarios]
+    words = tuple(
+        replace(w, points=_mean([part.words[i].points for part in parts]))
+        for i, w in enumerate(parts[0].words)
+    )
+    return replace(parts[0], words=words, total=_mean([part.total for part in parts]))
+
+
+def _score_move(board: Board, move: Move, cfg: BoardConfig) -> ScoreBreakdown:
     new_cells = {(p.row, p.col) for p in move.placements}
     words = tuple(
         WordScore(fw.word, fw.start, fw.direction, _score_word(board, fw, new_cells, cfg))

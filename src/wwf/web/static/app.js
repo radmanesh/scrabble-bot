@@ -10,22 +10,26 @@
   }
 
   // --- sending pictures ----------------------------------------------------------------------
-  // Pictures are scaled so the long side is at most 2000 px before upload: camera photos stay far
-  // under the 10 MB limit, and formats the server can't read (iPhone HEIC) become JPEG.
+  // Pictures are scaled so the long side is at most 2000 px before upload: camera photos stay
+  // small, and formats the server can't read (iPhone HEIC) become JPEG. A hosted server takes at
+  // most 3 MB, so anything still larger is sent as JPEG.
   const MAX_SIDE = 2000;
+  const MAX_BYTES = 3e6;
 
   async function prepareImage(blob) {
     try {
       const bitmap = await createImageBitmap(blob); // applies EXIF orientation
       const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
-      const keep = scale === 1 && /^image\/(png|jpeg)$/.test(blob.type) && blob.size < 8e6;
+      const keep = scale === 1 && /^image\/(png|jpeg)$/.test(blob.type) && blob.size < MAX_BYTES;
       if (keep) return blob;
       const canvas = document.createElement("canvas");
       canvas.width = Math.round(bitmap.width * scale);
       canvas.height = Math.round(bitmap.height * scale);
       canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
       const type = blob.type === "image/png" ? "image/png" : "image/jpeg"; // keep screenshots crisp
-      return await new Promise((ok) => canvas.toBlob((b) => ok(b || blob), type, 0.92));
+      const encode = (as) => new Promise((ok) => canvas.toBlob((b) => ok(b || blob), as, 0.92));
+      const out = await encode(type);
+      return out.size < MAX_BYTES ? out : await encode("image/jpeg");
     } catch (e) {
       return blob; // the browser can't decode it either: let the server report the problem
     }
@@ -52,7 +56,9 @@
       }
       const res = await fetch(action, { method: "POST", body: body });
       const doc = new DOMParser().parseFromString(await res.text(), "text/html");
-      if (res.ok && res.redirected) {
+      // Success is always a redirect. Safari reports one from a service worker only by its address.
+      const moved = res.redirected || res.url !== new URL(action, location.href).href;
+      if (res.ok && moved) {
         const banner = doc.querySelector(".fixture-banner");
         const current = document.querySelector(".fixture-banner");
         if (!stay || !banner || !current) { window.location.href = res.url; return; }

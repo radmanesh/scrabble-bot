@@ -70,6 +70,8 @@ class Settings:
     model_path: Path | None = None  # board reader; None disables reading pictures and retraining
     games_dir: Path | None = None  # where saved games live; None keeps games in memory only
     archive_dir: Path | None = None  # older labelled pictures, used for training only
+    retrain: bool = True  # False reads pictures with the model as it is and never rebuilds it
+    browser_storage: bool = False  # games live in each user's browser (see browser_store)
 
 
 def unavailable_recognition(warning: str = "recognition_unavailable") -> RecognitionResultOut:
@@ -331,8 +333,8 @@ class Services:
         """Rebuild the board reader from the labelled pictures in the background.
 
         Runs at most one retrain at a time; turns confirmed meanwhile trigger one more pass
-        after it. Returns False when retraining is off (no model path)."""
-        if self.settings.model_path is None:
+        after it. Returns False when retraining is off."""
+        if self.settings.model_path is None or not self.settings.retrain:
             return False
         with self._retrain_lock:
             if self._retraining:

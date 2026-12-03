@@ -3,7 +3,7 @@
     <h2>{{ "Take a picture" if game.started else "Picture of the game" }}</h2>
     <p class="small">{% if game.started %}Confirmed tiles are kept as they are; new tiles and your
       rack are read from the picture and become this turn's open tiles, which you can still fix.
-      Once you confirm the turn, the picture teaches the reader.{% else %}Read the position
+      {% if not browser_storage %}Once you confirm the turn, the picture teaches the reader.{% endif %}{% else %}Read the position
       from a picture, or type it in. You can check and fix every square before confirming.{% endif %}</p>
   </div>
   <form id="camera-form" class="image-form" action="/game/{{ game.id }}/image" method="post" enctype="multipart/form-data">
@@ -39,7 +39,7 @@
   <a class="pic" href="/game/{{ game.id }}/picture/{{ p.id }}/view?back=pictures">
     <img src="/game/{{ game.id }}/picture/{{ p.id }}" alt="Picture from turn {{ p.turn_n }}, open it in the viewer" loading="lazy">
     <span class="small">Turn {{ p.turn_n }} · {{ "uploaded" if p.source == "upload" else "photo" }}
-      {% if p.label_board %}· <span class="ok">Confirmed; used to improve recognition</span>{% endif %}</span>
+      {% if p.label_board %}· <span class="ok">Confirmed{% if not browser_storage %}; used to improve recognition{% endif %}</span>{% endif %}</span>
   </a>
   {% endfor %}
 </div>

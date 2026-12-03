@@ -28,7 +28,8 @@ def test_finds_the_mystery_squares_a_move_covers(sup: BoardConfig) -> None:
 @pytest.mark.parametrize(
     ("reward", "total"),
     [
-        ("", 6), ("p", 6), ("f", 6),  # no change to the move
+        ("", 13),  # no reward yet: the average of triple letter (8) and triple word (18)
+        ("p", 6), ("f", 6),  # no change to the move
         ("d", 7), ("t", 8), ("q", 9),  # the A (1 point) on the square
         ("D", 12), ("T", 18), ("Q", 24),  # the whole word
         ("+", 16),

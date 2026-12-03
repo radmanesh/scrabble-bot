@@ -21,7 +21,7 @@ class Bonus(Enum):
     DW = "D"
     TW = "T"
     QW = "Q"  # super score only
-    MYSTERY = "?"  # super score: a random reward the board cannot know; scores as a plain square
+    MYSTERY = "?"  # super score: random reward the board cannot know; scores as avg of TL and TW
     CENTER = "*"
 
     @classmethod

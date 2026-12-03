@@ -7,6 +7,11 @@
   <link rel="stylesheet" href="/static/board.css">
   <script src="/static/htmx.min.js" defer></script>
   <script src="/static/app.js" defer></script>
+  {% if browser_storage %}
+  <script src="/static/store.js" defer></script>
+  <script src="/static/backup.js" defer></script>
+  <script>try { sessionStorage.removeItem("wwf.bootstrap"); } catch (e) {}</script>
+  {% endif %}
 </head>
 <body class="{% block body_class %}{% endblock %}">
   <a class="skip-link" href="#main">Skip to the page</a>

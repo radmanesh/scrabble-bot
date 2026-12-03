@@ -45,10 +45,11 @@ def mystery_cells(board: Board, move: Move) -> list[Cell]:
 def score_with_rewards(
     board: Board, move: Move, cfg: BoardConfig, rewards: Mapping[Cell, str]
 ) -> ScoreBreakdown:
-    """The move's score if each mystery square it covers earned `rewards[cell]`. A square with
-    no reward (or one that doesn't change the score) counts as a plain square."""
+    """The move's score if each mystery square it covers earned `rewards[cell]`. A reward that
+    doesn't change the score (the rack ones) counts as a plain square; a square with no reward
+    yet stays a mystery square and is valued as the average of a triple letter and triple word."""
     cells = mystery_cells(board, move)
-    changes = {cell: _AS_BONUS.get(rewards.get(cell, ""), Bonus.NONE) for cell in cells}
+    changes = {cell: _AS_BONUS.get(rewards[cell], Bonus.NONE) for cell in cells if cell in rewards}
     s = score_move(board.with_bonuses(changes), move, cfg)
     plus = POINTS_PLUS * sum(rewards.get(cell) == "+" for cell in cells)
     return replace(s, total=s.total + plus, reward_points=plus) if plus else s

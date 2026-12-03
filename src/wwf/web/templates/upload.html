@@ -64,4 +64,16 @@
   and from then on every turn is added to the game.</p>
 {% include "_new_game.html" %}
 {% endif %}
+{% if browser_storage %}
+<section class="card" id="backup" hidden>
+  <h2>Backup</h2>
+  <p class="hint small">Your games are kept only in this browser. Clearing its data, or not coming
+    back for a while, can remove them. Export them to keep a copy or to move to another device.</p>
+  <button type="button" id="backup-export">Export games</button>
+  <label class="button">Import games
+    <input type="file" id="backup-import" accept="application/json,.json" class="file-hidden">
+  </label>
+  <p class="hint small" id="backup-status" role="status"></p>
+</section>
+{% endif %}
 {% endblock %}
