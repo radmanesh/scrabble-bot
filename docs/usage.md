@@ -324,7 +324,10 @@ what changed.
 **Deploying.** Deploy from your machine with the Vercel CLI, not from Git: the trained reader
 (`assets/models/reader.npz`) is not in Git, and without it pictures are not read.
 
-1. `npx vercel link` to create or choose the project.
+1. `npx vercel link` to create or choose the project. Answer **no** to connecting the Git
+   repository (or run `npx vercel git disconnect`), so a push cannot replace the site with a build
+   that has no reader. Do not add rewrites to `vercel.json`: Vercel sends every path to the app by
+   itself, and a rewrite to `/api/index` makes every page "not found".
 2. In the project's **Storage** tab, add an **Upstash Redis** database and connect it to the
    project. This is where forced words are kept.
 3. `npx vercel --prod`.
