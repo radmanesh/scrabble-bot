@@ -10,8 +10,10 @@ __pycache__/
 dist/
 .DS_Store
 
-# built from the owner's photos; rebuild with: uv run python -m wwf.vision.train
+# the reader built from the owner's photos is committed; other models are not
+# rebuild with: uv run python -m wwf.vision.train
 assets/models/*.npz
+!assets/models/reader.npz
 assets/archive/*
 
 # saved games (one JSON file each, plus the latest picture)

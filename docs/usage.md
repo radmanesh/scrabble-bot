@@ -310,9 +310,16 @@ uv run python -m wwf.vision.train --check      # labels that their pictures cont
 ```
 
 Pass `--fixtures DIR` (the archive) or `--games DIR` to use other folders. The model file
-`assets/models/reader.npz` is built from your photos and isn't in git. On a fresh checkout, run
-the first command once labelled pictures are in place. Without a model, the app still works, but
-you type boards in by hand.
+`assets/models/reader.npz` is built from your photos and is kept in Git, so a fresh checkout can
+read pictures straight away. The labelled pictures themselves (`data/games/`, `assets/archive/`)
+are not in Git: back them up, because without them the model can't be rebuilt. Without a model,
+the app still works, but you type boards in by hand.
+
+The local app rewrites the file each time it learns, and every committed version stays in the
+Git history (about 19 MB each, growing with the number of labelled pictures). Commit it only when
+reading has noticeably improved; to throw away local changes, run
+`git restore assets/models/reader.npz`. Retraining on a fresh checkout replaces the committed
+model with one built only from the pictures on that computer.
 
 ## Hosting on Vercel
 
@@ -321,16 +328,16 @@ own browser (IndexedDB). A service worker (`static/sw.js`) sends the games a pag
 request, `wwf.api.browser_store` runs the ordinary route against them, and the reply carries back
 what changed.
 
-**Deploying.** Deploy from your machine with the Vercel CLI, not from Git: the trained reader
-(`assets/models/reader.npz`) is not in Git, and without it pictures are not read.
+**Deploying.** The trained reader (`assets/models/reader.npz`) is in Git, so you can deploy either
+way: connect the Git repository, and each push to `main` deploys the committed files, or run the
+Vercel CLI, which deploys the files in your folder whether or not they are committed.
 
-1. `npx vercel link` to create or choose the project. Answer **no** to connecting the Git
-   repository (or run `npx vercel git disconnect`), so a push cannot replace the site with a build
-   that has no reader. Do not add rewrites to `vercel.json`: Vercel sends every path to the app by
-   itself, and a rewrite to `/api/index` makes every page "not found".
+1. `npx vercel link` to create or choose the project. Do not add rewrites to `vercel.json`: Vercel
+   sends every path to the app by itself, and a rewrite to `/api/index` makes every page "not
+   found".
 2. In the project's **Storage** tab, add an **Upstash Redis** database and connect it to the
    project. This is where forced words are kept.
-3. `npx vercel --prod`.
+3. `npx vercel --prod`, or push to `main` if the repository is connected.
 4. Open `/api/v1/health` on the deployed address. `model_loaded` and `shared_words` should both
    be `true`.
 
@@ -340,8 +347,9 @@ what changed.
   `wwf:words:<dictionary id>`. Other server instances see a new word within 30 seconds. To remove
   one, use `SREM` in the Upstash console (it stays known until the server restarts). They are not
   copied back into `assets/dictionaries/`.
-- **The reader does not learn.** It reads with the model you deployed. To update it, retrain
-  locally and deploy again.
+- **The reader does not learn.** It reads with the model you deployed. To update it, label
+  pictures in the local app, then commit and push `assets/models/reader.npz` (or run
+  `npx vercel --prod`).
 - **Pictures are limited to 3 MB**, because Vercel limits the size of a request. The page shrinks
   larger ones before sending.
 - **JavaScript is required**, and a private window may not be able to keep games.
@@ -766,6 +774,7 @@ What the tests cover:
 ```text
 config/                   board layout, solver registry, dictionary list
 assets/dictionaries/      word lists (.txt)
+assets/models/            reader.npz, the trained picture reader (in Git)
 assets/archive/           older labelled pictures, training only (git-ignored)
 src/wwf/core/             board.py, rack.py, move.py, scoring.py, dictionary.py, config.py
 src/wwf/solvers/          base.py, registry.py, anchor_trie.py, dummy_random.py
