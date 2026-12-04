@@ -331,6 +331,8 @@ input.cell.proposed:disabled:placeholder-shown { background: var(--card); }
 .selected-move { border: 1px solid var(--accent); border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; }
 .selected-move h3 { margin: 4px 0; font-size: 1.3rem; }
 .selected-move .small { margin: 0 0 8px; }
+.reject { margin-top: 8px; }
+.reject summary { padding: 10px 0; cursor: pointer; }
 .preview-label { margin: 0; font-size: 0.85rem; }
 .suggestions table.moves { width: 100%; }
 .suggestions .moves td a { padding: 6px 0; min-height: 44px; display: flex; align-items: center; }

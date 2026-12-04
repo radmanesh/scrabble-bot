@@ -19,6 +19,8 @@ from wwf.api.services import Services, Settings
 from wwf.core.config import cache_dir, config_dir, dictionaries_dir
 from wwf.core.dictionary import load_dictionary_registry
 
+PASSCODE = "open sesame"
+
 
 class Browser:
     """What sw.js does: wrap each request with the games, then save what comes back."""
@@ -87,7 +89,9 @@ def client(reader: FakeReader, tmp_path: Path) -> Iterator[TestClient]:
     lists = tmp_path / "dictionaries"
     shutil.copytree(dictionaries_dir(), lists)
     registry = load_dictionary_registry(config_dir() / "dictionaries.json", lists, cache_dir())
-    settings = Settings(browser_storage=True, retrain=False, model_path=tmp_path / "none.npz")
+    settings = Settings(
+        browser_storage=True, retrain=False, model_path=tmp_path / "none.npz", passcode=PASSCODE
+    )
     app = create_app(settings, recognizer=reader, dictionaries=registry)
     with TestClient(app) as c:
         yield c
@@ -179,24 +183,96 @@ def test_settings_are_still_remembered_in_a_cookie(browser: Browser) -> None:
     assert browser.games[gid]["dictionary_id"] == "enable1"
 
 
-def test_a_forced_word_is_saved_for_everyone(client: TestClient, browser: Browser) -> None:
-    saved: list[tuple[str, list[str]]] = []
+class Shared:
+    def __init__(self) -> None:
+        self.added: list[tuple[str, list[str]]] = []
+        self.taken: list[tuple[str, list[str]]] = []
 
-    class Shared:
-        def words(self, dictionary_id: str) -> list[str]:
-            return []
+    def words(self, dictionary_id: str) -> list[str]:
+        return []
 
-        def add(self, dictionary_id: str, words: list[str]) -> None:
-            saved.append((dictionary_id, list(words)))
+    def removed(self, dictionary_id: str) -> list[str]:
+        return []
 
-    svc: Services = client.app.state.services  # type: ignore[attr-defined]
-    svc.dictionaries.shared = Shared()
+    def add(self, dictionary_id: str, words: list[str]) -> None:
+        self.added.append((dictionary_id, list(words)))
+
+    def remove(self, dictionary_id: str, words: list[str]) -> None:
+        self.taken.append((dictionary_id, list(words)))
+
+
+def _opponent_game(browser: Browser) -> str:
     gid = browser.new_game()
     browser.send("POST", f"/game/{gid}/board", {**form({7: (5, "HELLO")}, "AT"),
                                                 "action": "start_opponent"})  # fmt: skip
-    word = {"word": "HELLOZQ", "row": 8, "col": 6, "direction": "across", "player": "opponent"}
-    assert browser.send("POST", f"/game/{gid}/compose/record", word)["status"] == 422
-    forced = browser.send("POST", f"/game/{gid}/compose/record", {**word, "force": "1"})
-    assert forced["status"] == 303
-    assert saved == [(browser.games[gid]["dictionary_id"], ["hellozq"])]
+    return gid
+
+
+def _word(word: str) -> dict[str, Any]:
+    return {"word": word, "row": 8, "col": 6, "direction": "across", "player": "opponent",
+            "force": "1"}  # fmt: skip
+
+
+def test_a_forced_word_is_saved_for_everyone(client: TestClient, browser: Browser) -> None:
+    shared = Shared()
+    svc: Services = client.app.state.services  # type: ignore[attr-defined]
+    svc.dictionaries.shared = shared
+    assert "wwf_words=" in browser.send("POST", "/passcode", {"code": PASSCODE})["set_cookie"]
+    gid = _opponent_game(browser)
+    unforced = {**_word("HELLOZQ"), "force": ""}
+    assert browser.send("POST", f"/game/{gid}/compose/record", unforced)["status"] == 422
+    assert browser.send("POST", f"/game/{gid}/compose/record", _word("HELLOZQ"))["status"] == 303
+    assert shared.added == [(browser.games[gid]["dictionary_id"], ["hellozq"])]
     assert client.get("/api/v1/health").json()["shared_words"] is True
+
+
+def test_without_the_passcode_the_word_list_does_not_change(
+    client: TestClient, browser: Browser
+) -> None:
+    shared = Shared()
+    svc: Services = client.app.state.services  # type: ignore[attr-defined]
+    svc.dictionaries.shared = shared
+    wrong = browser.send("POST", "/passcode", {"code": "open says me"})
+    assert wrong["set_cookie"] == "" and wrong["location"] == "/options?wrong=1"
+    assert "not right" in browser.send("GET", "/options?wrong=1")["text"]
+    client.cookies.set("wwf_words", "made-up")
+
+    # a forced move is still recorded for this game, but the shared list is left alone
+    gid = _opponent_game(browser)
+    assert browser.send("POST", f"/game/{gid}/compose/record", _word("HELLOZQ"))["status"] == 303
+    assert browser.games[gid]["turns"][-1]["forced"] is True
+    assert "needs the passcode" in browser.send("GET", f"/game/{gid}")["text"]
+    assert not svc.dictionaries.get().contains("HELLOZQ")
+
+    solved = browser.new_game()
+    browser.send("POST", f"/game/{solved}/board", {**form({7: (5, "HELLO")}, "SATIRE?"),
+                                                   "action": "start_me"})  # fmt: skip
+    browser.send("POST", f"/game/{solved}/solve", {})
+    move = browser.games[solved]["last_result"]["moves"][0]
+    page = browser.send("GET", f"/game/{solved}")["text"]
+    assert "Removing a word needs the passcode" in page and 'id="reject-form"' not in page
+    data = {"turn": len(browser.games[solved]["turns"]) + 1, "word": move["word"]}
+    assert browser.send("POST", f"/game/{solved}/reject/0", data)["status"] == 403
+    assert svc.dictionaries.get().contains(move["word"])
+    assert shared.added == shared.taken == []
+
+    # unlocked, the same request works; locked again, it doesn't
+    client.cookies.clear()
+    browser.send("POST", "/passcode", {"code": f" {PASSCODE} "})
+    assert 'id="reject-form"' in browser.send("GET", f"/game/{solved}")["text"]
+    assert browser.send("POST", f"/game/{solved}/reject/0", data)["status"] == 303
+    assert shared.taken == [(browser.games[solved]["dictionary_id"], [move["word"].lower()])]
+    browser.send("POST", "/passcode", {"action": "lock"})
+    assert browser.send("POST", f"/game/{solved}/reject/0", data)["status"] == 403
+
+
+def test_with_no_passcode_set_up_nobody_changes_the_list(
+    client: TestClient, browser: Browser
+) -> None:
+    svc: Services = client.app.state.services  # type: ignore[attr-defined]
+    svc.settings.passcode = None
+    assert browser.send("POST", "/passcode", {"code": ""})["set_cookie"] == ""
+    assert "turned off on this site" in browser.send("GET", "/options")["text"]
+    gid = _opponent_game(browser)
+    assert browser.send("POST", f"/game/{gid}/compose/record", _word("HELLOZQ"))["status"] == 303
+    assert not svc.dictionaries.get().contains("HELLOZQ")

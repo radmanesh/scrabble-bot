@@ -569,6 +569,23 @@
       text("sel-best", m.best ? ` up to ${m.best} with a lucky mystery square` : "");
       document.getElementById("record-form").action = `/game/${game}/${m.mystery ? "play" : "record"}/${n}`;
       text("record-button", m.mystery ? "Put on board, then choose the reward" : "Record this move");
+      const reject = document.getElementById("reject-form");
+      if (reject && reject.dataset.n !== String(n)) { // absent until the passcode is entered
+        // the words this move makes; a tick or an open box doesn't carry over to another move
+        if (reject.dataset.n !== undefined) document.getElementById("reject-box").open = false;
+        reject.dataset.n = n;
+        reject.action = `/game/${game}/reject/${n}`;
+        const names = [...new Set(m.words.map((w) => w.word))];
+        document.getElementById("reject-words").replaceChildren(...names.map((word) => {
+          const label = document.createElement("label");
+          label.className = "check";
+          const box = Object.assign(document.createElement("input"), {
+            type: "checkbox", name: "word", value: word, checked: m.words.length === 1,
+          });
+          label.append(box, ` ${word}`);
+          return label;
+        }));
+      }
       text("sel-note", `Previewing ${m.word} for ${m.score} points, shown dashed on the board. Not recorded yet.`);
       history.replaceState(null, "", `?do=find&move=${n}`);
     }
@@ -649,7 +666,7 @@
     document.querySelectorAll("form").forEach((form) => {
       form.addEventListener("submit", (e) => {
         const btn = e.submitter;
-        const solving = btn && btn.value === "solve" || /\/solve$/.test(form.action);
+        const solving = btn && btn.value === "solve" || /\/solve$|\/reject\/\d+$/.test(form.action);
         if (!solving || form.dataset.busy) return;
         form.dataset.busy = "1";
         const note = document.getElementById("solve-progress");

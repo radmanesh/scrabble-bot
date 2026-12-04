@@ -76,10 +76,12 @@ def create_app(
         # their own Settings and so never load or retrain the real model.
         # WWF_STORAGE=browser is for a hosted deploy: each user's games stay in their browser.
         model_path = assets_dir() / "models" / "reader.npz"
+        passcode = os.environ.get("WWF_PASSCODE", "").strip() or None
         if os.environ.get("WWF_STORAGE") == "browser":
             settings = Settings(
                 model_path=model_path,
                 browser_storage=True,
+                passcode=passcode,
                 retrain=False,
                 max_upload_bytes=BROWSER_MAX_UPLOAD_BYTES,
             )
@@ -89,6 +91,7 @@ def create_app(
                 model_path=model_path,
                 games_dir=Path(games) if games else project_root() / "data" / "games",
                 archive_dir=assets_dir() / "archive",
+                passcode=passcode,
             )
     cfg = load_board_config()
     if recognizer is None and settings.model_path is not None:
@@ -98,7 +101,14 @@ def create_app(
     if dictionaries is None:
         shared = shared_words_from_env()
         if shared is None and settings.browser_storage:
-            log.warning("no Redis settings: forced words are forgotten when the server restarts")
+            names = sorted(k for k in os.environ if "REDIS" in k or k.startswith("KV_"))
+            log.warning(
+                "no Redis settings: word changes are forgotten when the server restarts "
+                "(Redis-like variables present: %s)",
+                ", ".join(names) or "none",
+            )
+        if settings.browser_storage and not settings.passcode:
+            log.warning("no WWF_PASSCODE: nobody can add or remove words")
         dictionaries = default_dictionary_registry(shared)
     svc = Services(
         cfg=cfg,

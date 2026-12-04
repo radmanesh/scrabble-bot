@@ -144,6 +144,8 @@ last confirmed turn so you can edit it and confirm again. Your **rack is always 
    - *Find my best move* lists the best five moves (**Show more** for the rest) with the tiles
      each leaves you. Choosing one **previews it on the board** (dashed tiles, with its score);
      nothing changes. **Record this move** places it and confirms it as your move in one step.
+     If the game refuses it, open **The game won't accept this move?**, tick the word or words
+     it refused and press **Remove and find again** (see *Removing a word the game refuses*).
    - *Record my move / Record opponent's move* is the move composer. Type the whole word
      (including letters already on the board), tap a square or type the row and column of its
      first letter, and choose **Across** or **Down**. The word is drawn on the board with its
@@ -336,17 +338,25 @@ Vercel CLI, which deploys the files in your folder whether or not they are commi
    sends every path to the app by itself, and a rewrite to `/api/index` makes every page "not
    found".
 2. In the project's **Storage** tab, add an **Upstash Redis** database and connect it to the
-   project. This is where forced words are kept.
-3. `npx vercel --prod`, or push to `main` if the repository is connected.
-4. Open `/api/v1/health` on the deployed address. `model_loaded` and `shared_words` should both
+   project. This is where forced and removed words are kept. The app looks for
+   `KV_REST_API_URL` and `KV_REST_API_TOKEN` (or the `UPSTASH_REDIS_REST_` pair), with or without
+   a prefix; a database that only provides `REDIS_URL` is not supported.
+3. In **Settings → Environment Variables**, add `WWF_PASSCODE` with a long passcode of your own.
+   Without it nobody can add or remove words. Then, in the app's own **Settings** page, enter it
+   once in each browser that should be able to.
+4. `npx vercel --prod`, or push to `main` if the repository is connected. New variables and
+   connected databases only take effect on a new deployment.
+5. Open `/api/v1/health` on the deployed address. `model_loaded` and `shared_words` should both
    be `true`.
 
 **Differences from running it yourself:**
 
-- **Forced words are shared by everyone** who uses the deploy, in Redis sets named
-  `wwf:words:<dictionary id>`. Other server instances see a new word within 30 seconds. To remove
-  one, use `SREM` in the Upstash console (it stays known until the server restarts). They are not
-  copied back into `assets/dictionaries/`.
+- **Forced and removed words are shared by everyone** who uses the deploy, in Redis sets named
+  `wwf:words:<dictionary id>` and `wwf:removed:<dictionary id>`. Other server instances see a
+  change within 30 seconds. A word is in only one of the two sets. They are not copied back into
+  `assets/dictionaries/`. To restore removed words in bulk, use `SREM` on the removed set in the
+  Upstash console (running servers pick them up when they restart). Without Redis, changes are
+  lost whenever the server restarts.
 - **The reader does not learn.** It reads with the model you deployed. To update it, label
   pictures in the local app, then commit and push `assets/models/reader.npz` (or run
   `npx vercel --prod`).
@@ -356,7 +366,10 @@ Vercel CLI, which deploys the files in your folder whether or not they are commi
 - **Games can be lost** if the browser's data is cleared, and Safari may clear it after about a
   week without a visit. **Export games** and **Import games** on the home page make a copy or
   move games to another device. Games saved by `wwf-serve` in `data/games/` are not carried over.
-- **Anyone with the address can use it**, including adding shared words.
+- **Anyone with the address can use it**, but changing the shared word list needs the passcode.
+  Without it a forced move is still recorded in that game, and the word is not added. Wrong
+  guesses are not rate limited, so use a long passcode. Changing `WWF_PASSCODE` (and deploying)
+  locks every browser again.
 - Times and default game names are in UTC.
 
 To try this mode locally: `WWF_STORAGE=browser uv run wwf-serve`.
@@ -620,6 +633,19 @@ You can change the default in two ways:
 Each list is loaded on first use and then kept in memory, so switching back and forth is free
 after the first load.
 
+### Removing a word the game refuses
+
+Under a suggested move, **The game won't accept this move?** lists every word that move would
+make. Ticked words are taken out of the game's word list (their lines are deleted from the `.txt`
+file) and the moves are found again. Other games using that list stop suggesting them from their
+next solve.
+
+**Removed one by mistake?** Record it with **Record my move** or **Record opponent's move** and
+tick that the game accepted it: forcing a word adds it back. `git diff assets/dictionaries/`
+shows what has been added and removed, and committing those files keeps the changes.
+
+In your own code: `default_dictionary_registry().forget("words", ["XYZ"])`, and `learn` to add.
+
 ### Adding a word list
 
 Drop a newline-separated word list into `assets/dictionaries/`. Any `.txt` file there becomes
@@ -711,7 +737,8 @@ This file is described under [Dictionaries](#dictionaries).
 | `WWF_GAMES_DIR` | Where saved games live (default `data/games`) |
 | `WWF_BOARD_CONFIG` | Board config file in `config/` to use, e.g. `wwf_classic.json` |
 | `WWF_STORAGE` | `browser` keeps games in each user's browser ([Hosting on Vercel](#hosting-on-vercel)) |
-| `KV_REST_API_URL`, `KV_REST_API_TOKEN` | Redis for shared forced words (`UPSTASH_REDIS_REST_URL` and `_TOKEN` also work) |
+| `WWF_PASSCODE` | Needed to add or remove words. Required on a hosted deploy; optional on your own computer |
+| `KV_REST_API_URL`, `KV_REST_API_TOKEN` | Redis for shared forced and removed words (`UPSTASH_REDIS_REST_URL` and `_TOKEN` also work) |
 
 ## Adding a solver
 
@@ -804,6 +831,7 @@ data/games/               saved games (generated, git-ignored)
 | `RegistryError: solvers.json enables unknown solver id` | An enabled entry in `config/solvers.json` has no class in `src/wwf/solvers/`. Fix the id or set `"enabled": false`. |
 | `DictionaryError: default dictionary 'x' is not available` | `WWF_DICTIONARY` or the `"default"` in `config/dictionaries.json` names a list that doesn't exist. |
 | `ConfigError: layout is not symmetric` | A typo in the board config file. |
-| A real WWF word is never suggested | It isn't in the chosen word list. Try `words`, or add your own list. |
+| A real WWF word is never suggested | It isn't in the chosen word list. Try `words`, add your own list, or record it once and tick that the game accepted it. |
+| A suggested word is refused by the game | Remove it with **The game won't accept this move?** under the suggestion. |
 | `ValueError: cell (r,c) is occupied` from `with_move` | The move places a tile on an occupied cell. Run `validate_move` first. |
 | Solves are slow in your own scripts | Load dictionaries with `load_dictionary` or the registry so `gc.freeze()` runs. Avoid creating thousands of other long-lived objects between solves. |

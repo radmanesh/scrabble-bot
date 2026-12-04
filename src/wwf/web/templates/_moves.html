@@ -27,6 +27,26 @@
       <input type="hidden" name="turn" value="{{ game.turn_number }}">
       <button type="submit" class="primary big" id="record-button">{{ "Put on board, then choose the reward" if cur.mystery else "Record this move" }}</button>
     </form>
+    <details class="reject small" id="reject-box">
+      <summary>The game won't accept this move?</summary>
+      {% if not words_unlocked %}
+      <p>Removing a word needs the passcode. <a href="/options?game={{ game.id }}">Enter it in Settings</a>.</p>
+      {% else %}
+      <form action="/game/{{ game.id }}/reject/{{ cur.n }}" method="post" id="reject-form">
+        <input type="hidden" name="turn" value="{{ game.turn_number }}">
+        <fieldset class="plain">
+          <legend>Which word did it refuse?</legend>
+          <div id="reject-words">
+          {% for w in cur.words | unique(attribute="word") %}
+          <label class="check"><input type="checkbox" name="word" value="{{ w.word }}" {% if cur.words | length == 1 %}checked{% endif %}> {{ w.word }}</label>
+          {% endfor %}
+          </div>
+        </fieldset>
+        <p>It will be removed from {{ list_label }}{% if browser_storage %} for everyone using this site{% endif %}, and the moves found again.</p>
+        <button type="submit">Remove and find again</button>
+      </form>
+      {% endif %}
+    </details>
   </div>
 
   <table class="moves" aria-label="Suggested moves, best first">

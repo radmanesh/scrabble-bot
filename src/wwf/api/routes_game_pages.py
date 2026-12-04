@@ -13,7 +13,7 @@ from typing import Any
 from fastapi import APIRouter, File, Form, Request, UploadFile
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 
-from wwf.api import gameplay
+from wwf.api import gameplay, passcode
 from wwf.api.app import run_blocking
 from wwf.api.app import services as get_services
 from wwf.api.gameplay import MoveRejected, Pending
@@ -269,6 +269,7 @@ def _page(request: Request, game: Game, status: int = 200, **ctx: Any) -> HTMLRe
         drew=gameplay.drew_prompt(svc, game),
         result=result,
         solver_name=svc.solvers.info(result.solver_id).display_name if result else "",
+        list_label=svc.dictionaries.info(result.dictionary_id).label if result else "",
         selected=selected,
         latest_picture=latest,
         pictures=pictures,
@@ -288,6 +289,9 @@ def _recorded(turn: Any) -> str:
     if turn.kind == "pass":
         return f"{who} pass was recorded."
     return f"{who} move was recorded: {turn.word} for {turn.points} points."
+
+
+NOT_LEARNED = " The word list was not changed: that needs the passcode (see Settings)."
 
 
 def _finish(request: Request, game: Game, labelled: bool = False) -> Response:
@@ -367,7 +371,10 @@ async def board_submit(request: Request, game_id: str) -> Response:
             labelled = bool(gameplay.labelled_pictures(game, turn))
         elif action in ("confirm_me", "confirm_opponent"):
             who = "me" if action == "confirm_me" else "opponent"
-            turn = gameplay.confirm_turn(svc, game, who, force=bool(form.get("force")))
+            learn = passcode.may_change_words(request)
+            turn = gameplay.confirm_turn(svc, game, who, force=bool(form.get("force")), learn=learn)
+            if turn.forced and not learn:
+                game.flash = _recorded(turn) + NOT_LEARNED
             labelled = bool(gameplay.labelled_pictures(game, turn))
         elif action == "accept":
             turn = gameplay.accept_board(game)
@@ -462,6 +469,44 @@ def record_suggestion(request: Request, game_id: str, n: int, turn: str = Form("
             request, game, 422, errors=["That move isn't available any more: find moves again."]
         )
     return _finish(request, game)
+
+
+@router.post("/game/{game_id}/reject/{n}")
+async def reject_words(request: Request, game_id: str, n: int) -> Response:
+    """The game refused words of suggestion `n`: take them out of the word list and find the
+    moves again."""
+    game = _game_or_page(request, game_id)
+    if isinstance(game, HTMLResponse):
+        return game
+    svc = get_services(request)
+    if not passcode.may_change_words(request):
+        msg = "Removing words needs the passcode. Enter it in Settings."
+        return _page(request, game, 403, errors=[msg])
+    form = await request.form()
+    result = game.last_result
+    if (
+        result is None
+        or not 0 <= n < len(result.moves)
+        or str(form.get("turn", "")) != str(game.turn_number)
+    ):
+        msg = "That move isn't available any more: find moves again."
+        return _page(request, game, 422, errors=[msg])
+    ticked = {str(w) for w in form.getlist("word")}
+    # only words this move would make can be removed from here
+    refused = list(dict.fromkeys(w.word for w in result.moves[n].score.words if w.word in ticked))
+    if not refused:
+        return _page(request, game, 422, errors=["Tick the word the game wouldn't accept."])
+    label = svc.dictionaries.info(result.dictionary_id).label
+    await run_blocking(request, svc.dictionaries.forget, result.dictionary_id, refused)
+    game.last_result = None  # its moves may use the removed words
+    try:
+        await solve_game(request, svc, game)
+    except ApiError as e:
+        _save(request, game)
+        return _page(request, game, e.status, errors=[_solve_error(e)])
+    game.flash = f"Removed {', '.join(refused)} from {label}."
+    _save(request, game)
+    return _redirect(f"/game/{game.id}?do=find")
 
 
 @router.post("/game/{game_id}/word")
@@ -569,12 +614,14 @@ def compose_record(
     if start is None:
         return _page(request, game, 422, form_values=values, errors=[problem or ""], do_action=do)
     label = svc.dictionaries.info(game.dictionary_id).label
+    learn = passcode.may_change_words(request)
     try:
         done = gameplay.record_typed_move(
             svc, game, who, word, start[0], start[1], direction,
-            force=bool(force), expected_turn=int(turn) if turn.isdigit() else None,
+            force=bool(force), learn=learn,
+            expected_turn=int(turn) if turn.isdigit() else None,
         )  # fmt: skip
-        game.flash = _recorded(done)
+        game.flash = _recorded(done) + (NOT_LEARNED if done.forced and not learn else "")
     except MoveRejected as e:
         preview = _preview_payload(svc, game, word, start, direction)
         errors = [gameplay.explain(p, label) for p in e.problems]

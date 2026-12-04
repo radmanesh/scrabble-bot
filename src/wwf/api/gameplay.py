@@ -297,6 +297,7 @@ def record_typed_move(
     direction: str,
     *,
     force: bool = False,
+    learn: bool = False,
     expected_turn: int | None = None,
 ) -> Turn:
     """Place a typed word and confirm it as `player`'s move, as one step.
@@ -314,7 +315,7 @@ def record_typed_move(
     kept = (game.board, game.rack, game.last_result, game.recognition)
     try:
         apply_typed_move(svc, game, player, word, row, col, direction)
-        return confirm_turn(svc, game, player, force=force)
+        return confirm_turn(svc, game, player, force=force, learn=learn)
     except Exception:
         game.board, game.rack, game.last_result, game.recognition = kept
         _track_source(game, "grid")
@@ -428,8 +429,12 @@ def start_game(game: Game, phase: str) -> Turn:
     return _lock(game, turn)
 
 
-def confirm_turn(svc: Services, game: Game, player: Player, force: bool = False) -> Turn:
-    """Log the open turn as `player`'s move and lock it."""
+def confirm_turn(
+    svc: Services, game: Game, player: Player, force: bool = False, learn: bool = False
+) -> Turn:
+    """Log the open turn as `player`'s move and lock it.
+
+    `force` records it although a word is not in the word list; `learn` then adds the word."""
     pending = pending_move(svc, game)
     if pending is None:
         raise MoveRejected(["no_new_tiles"])
@@ -437,7 +442,7 @@ def confirm_turn(svc: Services, game: Game, player: Player, force: bool = False)
     if analysis.score is None or (analysis.violations and not (force and analysis.forceable)):
         raise MoveRejected(analysis.violations, forceable=analysis.forceable)
     move, score = analysis.move, analysis.score
-    if analysis.violations:
+    if analysis.violations and learn:
         # The user vouches for these words: remember them in the word list for next time.
         svc.dictionaries.learn(
             game.dictionary_id,

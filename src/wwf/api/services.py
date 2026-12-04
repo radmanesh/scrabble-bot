@@ -72,6 +72,7 @@ class Settings:
     archive_dir: Path | None = None  # older labelled pictures, used for training only
     retrain: bool = True  # False reads pictures with the model as it is and never rebuilds it
     browser_storage: bool = False  # games live in each user's browser (see browser_store)
+    passcode: str | None = None  # needed to change the word list (see passcode)
 
 
 def unavailable_recognition(warning: str = "recognition_unavailable") -> RecognitionResultOut:

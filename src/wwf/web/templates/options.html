@@ -97,4 +97,23 @@
     {% else %}<a class="button" href="/">Cancel</a>{% endif %}
   </div>
 </form>
+
+{% if passcode_needed %}
+<form id="passcode" class="card" action="/passcode" method="post">
+  <h2>Word list passcode</h2>
+  <input type="hidden" name="game_id" value="{{ game.id if game else '' }}">
+  {% if not passcode_set %}
+  <p class="hint">Adding and removing words is turned off on this site: no passcode has been set
+    up.</p>
+  {% elif words_unlocked %}
+  <p class="notice ok">This browser can add and remove words.</p>
+  <button type="submit" name="action" value="lock">Lock again</button>
+  {% else %}
+  <p class="hint">Adding a word to the list, or removing one, needs the passcode.</p>
+  <label for="code">Passcode</label>
+  <input id="code" name="code" type="password" autocomplete="current-password" required>
+  <button type="submit">Unlock</button>
+  {% endif %}
+</form>
+{% endif %}
 {% endblock %}

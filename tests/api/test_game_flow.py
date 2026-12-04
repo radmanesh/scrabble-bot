@@ -449,3 +449,28 @@ def test_forced_word_is_learned_for_next_time(client: TestClient, services: Serv
     did = services.game(gid).dictionary_id
     assert "HQZ" in services.dictionaries.get(did)
     assert services.dictionaries.info(did).path.read_text().splitlines()[-1] == "hqz"
+
+
+def test_a_refused_word_is_removed_and_moves_are_found_again(
+    client: TestClient, services: Services
+) -> None:
+    gid = started_game(client)
+    client.post(f"/game/{gid}/board", data=form({7: (5, "HELLO")}, "SATIRE?", "solve"))
+    game = services.game(gid)
+    assert game.last_result is not None
+    did, word = game.dictionary_id, game.last_result.moves[0].word
+    turn = str(game.turn_number)
+    assert f'action="/game/{gid}/reject/0"' in client.get(f"/game/{gid}").text
+
+    # nothing ticked, a word the move doesn't make, or an out-of-date page: nothing is removed
+    for data in ({"turn": turn}, {"turn": turn, "word": "HELLO"}, {"turn": "99", "word": word}):
+        assert client.post(f"/game/{gid}/reject/0", data=data).status_code == 422
+    assert word in services.dictionaries.get(did) and "HELLO" in services.dictionaries.get(did)
+
+    r = client.post(f"/game/{gid}/reject/0", data={"turn": turn, "word": word})
+    assert r.status_code == 200 and f"Removed {word} from" in _text(r)
+    assert word not in services.dictionaries.get(did)
+    assert word.lower() not in services.dictionaries.info(did).path.read_text().split()
+    result = services.game(gid).last_result
+    assert result is not None and result.moves
+    assert all(word != w.word for m in result.moves for w in m.score.words)

@@ -15,6 +15,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 from starlette.datastructures import FormData
 
+from wwf.api import passcode
 from wwf.api.app import WEB_DIR, run_blocking
 from wwf.api.app import services as get_services
 from wwf.api.games import Game
@@ -67,6 +68,7 @@ def _render(request: Request, name: str, status: int = 200, **ctx: Any) -> HTMLR
     ctx.setdefault("mode_labels", MODE_LABELS)
     ctx.setdefault("size", BOARD_SIZE)
     ctx.setdefault("browser_storage", svc.settings.browser_storage)
+    ctx.setdefault("words_unlocked", passcode.may_change_words(request))
     return templates.TemplateResponse(request, name, ctx, status_code=status)
 
 
@@ -283,11 +285,37 @@ def _optional_game(svc: Services, game_id: str | None) -> Game | None:
 
 
 @router.get("/options", response_class=HTMLResponse)
-def options_page(request: Request, game: str | None = None, saved: int = 0) -> HTMLResponse:
+def options_page(
+    request: Request, game: str | None = None, saved: int = 0, wrong: int = 0
+) -> HTMLResponse:
     svc = get_services(request)
     g = _optional_game(svc, game)
     ctx = _options_context(svc, _read_options_cookie(request), g)
-    return _render(request, "options.html", game=g, saved=bool(saved), errors=[], **ctx)
+    errors = ["That passcode is not right."] if wrong else []
+    return _render(
+        request, "options.html", game=g, saved=bool(saved), errors=errors,
+        passcode_needed=passcode.needed(svc.settings),
+        passcode_set=bool(svc.settings.passcode), **ctx,
+    )  # fmt: skip
+
+
+@router.post("/passcode")
+def passcode_submit(
+    request: Request, code: str = Form(""), game_id: str = Form(""), action: str = Form("unlock")
+) -> Response:
+    """Unlock (or lock again) changing the word list from this browser."""
+    svc = get_services(request)
+    g = _optional_game(svc, game_id)
+    query = [f"game={g.id}"] if g is not None else []
+    unlock = action != "lock" and passcode.matches(svc.settings, code)
+    if action != "lock" and not unlock:
+        query.append("wrong=1")
+    response = _redirect("/options" + ("?" + "&".join(query) if query else ""))
+    if unlock:
+        passcode.remember(request, response)
+    elif action == "lock":
+        passcode.forget(response)
+    return response
 
 
 @router.post("/options")

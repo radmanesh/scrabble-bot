@@ -33,13 +33,17 @@ class Dictionary(Protocol):
 
 
 class SharedWords(Protocol):
-    """Learned words kept somewhere every server instance can see them.
+    """Learned and removed words kept somewhere every server instance can see them.
 
-    Implementations report their own failures: `words` returns what it can and `add` does not
-    raise, so a store that is down never stops a game."""
+    A word is in at most one of the two: adding it takes it out of the removed ones, and the
+    other way round. Implementations report their own failures: `words` and `removed` return
+    what they can and `add` and `remove` do not raise, so a store that is down never stops a
+    game."""
 
     def words(self, dictionary_id: str) -> Iterable[str]: ...
+    def removed(self, dictionary_id: str) -> Iterable[str]: ...
     def add(self, dictionary_id: str, words: Iterable[str]) -> None: ...
+    def remove(self, dictionary_id: str, words: Iterable[str]) -> None: ...
 
 
 class TrieDictionary:
@@ -66,6 +70,18 @@ class TrieDictionary:
                 nxt = node.children[ch] = TrieNode()
             node = nxt
         node.terminal = True
+        return True
+
+    def remove(self, raw: str) -> bool:
+        """Take a word out; False if it wasn't there. Longer words starting with it stay."""
+        w = raw.strip().upper()
+        if w not in self._words:
+            return False
+        self._words.discard(w)
+        node = self._root
+        for ch in w:
+            node = node.children[ch]
+        node.terminal = False
         return True
 
     def contains(self, word: str) -> bool:
@@ -192,7 +208,7 @@ class DictionaryRegistry:
         return dictionary
 
     def _merge_shared(self, did: str, dictionary: TrieDictionary) -> None:
-        """Take in the words learned by other server instances, at most every so often."""
+        """Take in other server instances' learned and removed words, at most every so often."""
         if self.shared is None:
             return
         now = time.monotonic()
@@ -201,10 +217,14 @@ class DictionaryRegistry:
             if last is not None and now - last < SHARED_REFRESH_S:
                 return
             self._fetched[did] = now
-        words = list(self.shared.words(did))  # outside the lock: this may be a network call
+        # outside the lock: these may be network calls
+        words = list(self.shared.words(did))
+        removed = list(self.shared.removed(did))
         with self._lock:
             for word in words:
                 dictionary.add(word)
+            for word in removed:
+                dictionary.remove(word)
 
     def learn(self, dictionary_id: str | None, words: Iterable[str]) -> list[str]:
         """Add words to a word list, in memory, in its file and in the shared store if there is
@@ -229,6 +249,29 @@ class DictionaryRegistry:
         if added and self.shared is not None:
             self.shared.add(did, added)
         return added
+
+    def forget(self, dictionary_id: str | None, words: Iterable[str]) -> list[str]:
+        """Remove words from a word list, in memory, in its file and in the shared store if there
+        is one. `learn` puts them back.
+
+        Returns the words that were there."""
+        did = dictionary_id or self.default_id
+        dictionary = self.get(did)
+        with self._lock:
+            removed = [w.strip().lower() for w in words if dictionary.remove(w)]
+            if removed:
+                path = self._infos[did].path
+                gone = {w.encode() for w in removed}
+                try:
+                    lines = path.read_bytes().splitlines(keepends=True)
+                    tmp = path.with_name(path.name + ".tmp")
+                    tmp.write_bytes(b"".join(x for x in lines if x.strip().lower() not in gone))
+                    tmp.replace(path)
+                except OSError:
+                    pass  # read-only disk: the shared store, if any, is what lasts
+        if removed and self.shared is not None:
+            self.shared.remove(did, removed)
+        return removed
 
 
 def load_dictionary_registry(
