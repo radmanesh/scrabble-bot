@@ -761,8 +761,6 @@ What the tests cover:
   - every returned move passes `validate_move`
   - registry behaviour, parameter validation, `dummy_random` limits, and the performance bar
 
-CI (`.github/workflows/ci.yml`) runs all of this on every push, plus the slow tests nightly.
-
 ## Project layout
 
 ```text
