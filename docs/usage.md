@@ -337,10 +337,10 @@ Vercel CLI, which deploys the files in your folder whether or not they are commi
 1. `npx vercel link` to create or choose the project. Do not add rewrites to `vercel.json`: Vercel
    sends every path to the app by itself, and a rewrite to `/api/index` makes every page "not
    found".
-2. In the project's **Storage** tab, add an **Upstash Redis** database and connect it to the
-   project. This is where forced and removed words are kept. The app looks for
-   `KV_REST_API_URL` and `KV_REST_API_TOKEN` (or the `UPSTASH_REDIS_REST_` pair), with or without
-   a prefix; a database that only provides `REDIS_URL` is not supported.
+2. In the project's **Storage** tab, add a **Redis** database (Upstash or Redis) and connect it
+   to the project. This is where forced and removed words are kept. The app uses
+   `KV_REST_API_URL` and `KV_REST_API_TOKEN` (or the `UPSTASH_REDIS_REST_` pair) if present,
+   otherwise `REDIS_URL`; a prefix on the names, such as `STORAGE_REDIS_URL`, is fine.
 3. In **Settings → Environment Variables**, add `WWF_PASSCODE` with a long passcode of your own.
    Without it nobody can add or remove words. Then, in the app's own **Settings** page, enter it
    once in each browser that should be able to.
@@ -355,7 +355,7 @@ Vercel CLI, which deploys the files in your folder whether or not they are commi
   `wwf:words:<dictionary id>` and `wwf:removed:<dictionary id>`. Other server instances see a
   change within 30 seconds. A word is in only one of the two sets. They are not copied back into
   `assets/dictionaries/`. To restore removed words in bulk, use `SREM` on the removed set in the
-  Upstash console (running servers pick them up when they restart). Without Redis, changes are
+  database's console (running servers pick them up when they restart). Without Redis, changes are
   lost whenever the server restarts.
 - **The reader does not learn.** It reads with the model you deployed. To update it, label
   pictures in the local app, then commit and push `assets/models/reader.npz` (or run
@@ -739,6 +739,7 @@ This file is described under [Dictionaries](#dictionaries).
 | `WWF_STORAGE` | `browser` keeps games in each user's browser ([Hosting on Vercel](#hosting-on-vercel)) |
 | `WWF_PASSCODE` | Needed to add or remove words. Required on a hosted deploy; optional on your own computer |
 | `KV_REST_API_URL`, `KV_REST_API_TOKEN` | Redis for shared forced and removed words (`UPSTASH_REDIS_REST_URL` and `_TOKEN` also work) |
+| `REDIS_URL` | The same, as a `redis://` or `rediss://` address, when there is no HTTPS pair |
 
 ## Adding a solver
 

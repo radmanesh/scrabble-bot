@@ -127,5 +127,39 @@ def test_settings_with_a_prefix() -> None:
     assert shared_words.shared_words_from_env({"STORAGE_KV_REST_API_URL": "https://x"}) is None
 
 
+def test_a_redis_address(monkeypatch: pytest.MonkeyPatch) -> None:
+    env = {"STORAGE_REDIS_URL": "redis://default:secret@db.example:6379"}
+    store = shared_words.shared_words_from_env(env)
+    assert isinstance(store, shared_words.RedisURLWords)
+    # the HTTPS pair wins when a database offers both
+    rest = {"KV_REST_API_URL": "https://db.example", "KV_REST_API_TOKEN": "t"}
+    assert not isinstance(
+        shared_words.shared_words_from_env(env | rest), shared_words.RedisURLWords
+    )
+    assert shared_words.shared_words_from_env({"REDIS_URL": "https://not-redis"}) is None
+
+    sent: list[tuple[str, ...]] = []
+
+    def answer(*args: str) -> object:
+        sent.append(args)
+        return {"qi", "not a word!"}
+
+    monkeypatch.setattr(store._client, "execute_command", answer)
+    assert store.words("words") == ["qi"]
+    store.remove("words", ["ZA"])
+    assert sent == [
+        ("SMEMBERS", "wwf:words:words"),
+        ("SADD", "wwf:removed:words", "za"),
+        ("SREM", "wwf:words:words", "za"),
+    ]
+
+    def down(*args: str) -> object:
+        raise shared_words.redis.ConnectionError("unreachable")
+
+    monkeypatch.setattr(store._client, "execute_command", down)
+    assert store.words("words") == []
+    store.add("words", ["qi"])  # logged, not raised
+
+
 def test_no_settings_no_store() -> None:
     assert shared_words.shared_words_from_env({}) is None
