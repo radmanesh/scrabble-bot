@@ -394,7 +394,7 @@ from wwf.core.rack import Rack
 from wwf.solvers.registry import load_registry
 
 cfg = load_board_config()  # config/wwf_current.json
-words = default_dictionary_registry().get()  # the default word list (words.txt)
+words = default_dictionary_registry().get()  # the default word list (enable1.txt)
 solver = load_registry().get("anchor_trie")
 
 rows = ["..............."] * 15
@@ -607,8 +607,8 @@ Two word lists ship in `assets/dictionaries/`:
 
 | Id | File | Notes |
 | --- | --- | --- |
-| `enable1` | `enable1.txt` | Public-domain ENABLE1, ~173k words. Has no QI or ZA. |
-| `words` (default) | `words.txt` | ~194k entries. Includes QI. |
+| `enable1` (default) | `enable1.txt` | Public-domain ENABLE1, ~173k words. Has no QI or ZA. |
+| `words` | `words.txt` | ~194k entries. Includes QI. |
 
 The real WWF dictionary is proprietary, so neither list matches the live game exactly. Expect the
 occasional word the game rejects, or a game word the solver never suggests.

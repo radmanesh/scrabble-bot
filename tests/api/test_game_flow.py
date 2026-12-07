@@ -252,12 +252,12 @@ def test_picture_turn_labels_the_picture_when_confirmed(
 
     # the reader got a letter wrong; the user fixes it on the open turn, then confirms
     data = _current_form(services, gid, "confirm_opponent")
-    data["c-9-5"] = "N"
+    data["c-9-5"] = "D"
     client.post(f"/game/{gid}/board", data=data)
     game = services.game(gid)
     pic = game.pictures[0]
-    assert game.turns[-1].picture == pic.id and game.turns[-1].word == "HAN"
-    assert pic.label_board is not None and pic.label_board[9][5] == "N"
+    assert game.turns[-1].picture == pic.id and game.turns[-1].word == "HAD"
+    assert pic.label_board is not None and pic.label_board[9][5] == "D"
     assert pic.read_board[9][5] == "T"  # what the reader had said is kept for comparison
     assert pic.label_rack == "XYZ" and pic.label_turn == 2
     assert retrains == [1]

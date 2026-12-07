@@ -76,10 +76,10 @@ def test_a_photo_is_read_corrected_and_confirmed(
         for c, ch in enumerate(row):
             if ch:
                 data[f"c-{r}-{c}"] = ch
-    data["c-9-5"] = "N"  # the user corrects the unsure letter
+    data["c-9-5"] = "D"  # the user corrects the unsure letter
     client.post(f"/game/{gid}/board", data=data)
     game = services.game(gid)
-    assert game.turns[-1].word == "HAN" and game.pictures[0].label_board is not None
+    assert game.turns[-1].word == "HAD" and game.pictures[0].label_board is not None
 
 
 def test_pass_undo_and_rename(client: TestClient, services: Services) -> None:
