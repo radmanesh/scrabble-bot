@@ -427,7 +427,7 @@ def test_every_square_is_a_labelled_grid_cell_with_its_state(client: TestClient)
     gid = _started(client)
     html = client.get(f"/game/{gid}").text
     assert html.count('role="gridcell"') == 225 and html.count('role="row"') == 15
-    assert 'aria-label="Row 8, column 6, tile H, confirmed, locked"' in html
+    assert 'aria-label="Row 8, column 6, tile H, confirmed"' in html
     assert 'aria-label="Row 1, column 4, triple word, empty"' in html
     assert 'aria-label="Row 8, column 8, double word, empty"' in html or "double word" in html
     assert 'class="skip-link"' in html and 'id="main"' in html

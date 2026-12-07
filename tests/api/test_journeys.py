@@ -151,3 +151,26 @@ def test_a_new_game_from_nothing_can_be_set_up_by_hand(
     client.post(f"/game/{gid}/board", data=form({7: (6, "CAT")}, "SATIRE?", "start_me"))
     game = services.game(gid)
     assert game.started and game.turns[0].kind == "start" and game.phase == "my_turn"
+
+
+def test_correcting_a_confirmed_tile_reaches_the_log_and_undo(
+    client: TestClient, services: Services
+) -> None:
+    gid = started_game(client, phase="start_opponent")
+    assert _record(client, services, gid, "opponent", "HAT", 8, 6, "down") == 303
+    game = services.game(gid)
+    assert [p["letter"] for p in game.turns[-1].placements] == ["A", "T"]
+    # fix the confirmed T into a D, and the start tile L into an R
+    rows = [[ch or "" for ch in row] for row in game.board]
+    rows[9][5] = "D"
+    rows[7][7] = "R"
+    data = {f"c-{r}-{c}": ch for r, row in enumerate(rows) for c, ch in enumerate(row) if ch}
+    data.update({"action": "save", "rack": game.rack, "turn": str(game.turn_number)})
+    client.post(f"/game/{gid}/board", data=data)
+    game = services.game(gid)
+    assert game.base_board[9][5] == "D" and game.base_board[7][7] == "R"
+    assert [p["letter"] for p in game.turns[-1].placements] == ["A", "D"]
+    assert game.turns[-1].before_base[7][7] == "R"  # undo brings back the corrected start
+    client.post(f"/game/{gid}/undo")
+    game = services.game(gid)
+    assert game.base_board[7][7] == "R" and game.board[7][7] == "R"

@@ -116,10 +116,13 @@ typed) and every square is editable. Check it against your phone, then press **C
 turn** or **Confirm · it's their turn**. That locks the position as the first entry in *Turns*.
 It isn't checked for legality: it's whatever your phone shows.
 
-**Locked and open tiles.** From then on, tiles from confirmed turns are locked: grey, and not
-editable (the server ignores any change to them too). Tiles of the open turn have a green edge and
-can be changed freely. Locked tiles can only be fixed with **Undo last turn**, which reopens the
-last confirmed turn so you can edit it and confirm again. Your **rack is always editable**.
+**Confirmed and open tiles.** Every square on the board can be edited, always. Tiles from
+confirmed turns are hatched; tiles of the open turn have a green edge. If the reader got a
+confirmed tile wrong (even one it wasn't unsure about), type the right letter over it, or clear
+it, and press **Save**. That corrects the record: the turn that placed the tile, and what **Undo
+last turn** would bring back, now show the fixed letter. Points already scored are not
+recalculated. **Undo last turn** is still there to reopen a whole confirmed turn. Your **rack is
+always editable** too.
 
 **The game page**, from the top:
 

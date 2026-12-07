@@ -158,26 +158,53 @@ def drew_prompt(svc: Services, game: Game) -> str | None:
 
 
 def apply_edit(game: Game, board: BoardGrid, rack: str) -> int:
-    """Take the board and rack from the page. Squares of confirmed turns are read-only: whatever
-    the page says for them is ignored. Returns how many such squares differed."""
-    ignored = 0
+    """Take the board and rack from the page. Every square can be edited, including tiles of
+    confirmed turns: a change there corrects the history (see `correct_confirmed`) instead of
+    adding to the open turn. Returns how many confirmed squares were corrected."""
+    corrected = 0
     merged: BoardGrid = []
     for r, row in enumerate(board):
         out: list[str | None] = []
         for c, ch in enumerate(row):
             locked = game.base_board[r][c]
-            if locked:
-                ignored += ch != locked
-                out.append(locked)
-            else:
-                out.append(ch)
+            if locked and ch != locked:
+                correct_confirmed(game, r, c, ch)
+                corrected += 1
+            out.append(ch)
         merged.append(out)
     if merged != game.board or rack != game.rack:
         game.last_result = None  # suggestions were for the old board and rack
     game.board = merged
     game.rack = rack
     _track_source(game, "grid")
-    return ignored
+    return corrected
+
+
+def correct_confirmed(game: Game, r: int, c: int, letter: str | None) -> None:
+    """Fix a tile of an earlier turn: the reader (or you) got it wrong when it was confirmed.
+
+    The square changes on the locked board and in every snapshot undo would bring back, and in
+    the turn that placed it, so the log still agrees with the board. A cleared square drops out of
+    that turn's tiles. Points already scored are left as they were."""
+    letter = letter or None
+    game.base_board[r][c] = letter
+    placed_by: Turn | None = None
+    for turn in game.turns:
+        if not turn.before_base or turn.before_base[r][c] == ".":
+            placed_by = turn  # the last turn with no tile there yet is the one that placed it
+        else:
+            row = turn.before_base[r]
+            turn.before_base[r] = row[:c] + (letter or ".") + row[c + 1 :]
+    if placed_by is None:
+        return
+    kept = []
+    for p in placed_by.placements:
+        if (p["row"], p["col"]) == (r, c):
+            if letter is None:
+                continue
+            p = {**p, "letter": letter.upper(), "is_blank": letter.islower()}
+        kept.append(p)
+    placed_by.placements = kept
 
 
 def _track_source(game: Game, source: str) -> None:

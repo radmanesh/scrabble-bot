@@ -1,8 +1,8 @@
 <form id="board-form" class="card board-card" action="/game/{{ game.id }}/board" method="post" autocomplete="off">
   <h2>Board</h2>
-  {% if game.started and locked %}<p class="hint small">Squares from confirmed turns are locked
-    (grey). Only the open turn's tiles can be edited{% if game.turns | length > 1 %}; use
-    <b>Undo last turn</b> below to change a confirmed one{% endif %}.</p>{% endif %}
+  {% if game.started and locked %}<p class="hint small">Every square can be edited. Tiles from
+    confirmed turns (hatched) are fixes to the record: change one if the reader got it wrong and
+    press <b>Save</b>.</p>{% endif %}
   {% if saved %}<p class="notice ok">Saved.</p>{% endif %}
   {% if notice %}
   <div class="notice error" role="alert">
@@ -49,8 +49,8 @@
     new one{{ 's' if recognition.new_tiles != 1 }}{% endif %}.
     {% if recognition.conflicts %}<b>{{ recognition.conflicts }}</b> kept
     locked tile{{ 's' if recognition.conflicts != 1 }} looked different in the new picture (amber).
-    Locked tiles can't be edited: if {{ 'they are' if recognition.conflicts != 1 else 'it is' }}
-    really wrong, undo back to that turn.{% endif %}
+    If {{ 'they are' if recognition.conflicts != 1 else 'it is' }} really wrong, correct
+    {{ 'them' if recognition.conflicts != 1 else 'it' }} on the board.{% endif %}
     {% if not recognition.geometry %}Couldn't find the board in the new picture, so nothing new
     was read: type the new tiles in, or take the picture again.{% endif %}
     {% if unsure and not recognition.conflicts %}<b>{{ unsure }}</b> square{{ 's' if unsure != 1 }}
@@ -126,10 +126,10 @@
              aria-label="{{ where }}, proposed {{ 'blank tile ' if pc.blank else 'tile ' }}{{ pc.letter }}">
       {% else %}
       <input id="sq-{{ r }}-{{ c }}" class="cell {{ bonus[r][c] }}{% if needs_review[r][c] %} review{% endif %}{% if (r, c) in recent %} recent{% endif %}{% if (r, c) in open_tiles and game.started %} pending{% endif %}{% if (r, c) in locked %} locked{% endif %}{% if v and v.islower() %} blank{% endif %}{% if pc and not pc.new %} crossing{% endif %}{% if v and v | upper in suspect_letters and v.isupper() %} suspect{% endif %}"
-             name="c-{{ r }}-{{ c }}" value="{{ v }}" maxlength="1"{% if (r, c) in locked %} readonly tabindex="-1"{% endif %}
+             name="c-{{ r }}-{{ c }}" value="{{ v }}" maxlength="1"{% if (r, c) in locked %}{% endif %}
              data-r="{{ r }}" data-c="{{ c }}" data-where="{{ where }}" placeholder="{{ bonus_label[r][c] or ' ' }}"
              autocapitalize="characters" spellcheck="false" inputmode="text"
-             aria-label="{{ where }}, {% if not v %}empty{% else %}{{ 'blank tile ' if v.islower() else 'tile ' }}{{ v | upper }}{% if (r, c) in locked %}, confirmed, locked{% elif (r, c) in open_tiles and game.started %}, not confirmed yet{% endif %}{% endif %}{% if needs_review[r][c] %}, the reader is unsure{% endif %}{% if v and v | upper in suspect_letters and v.isupper() %}, this letter may be one tile too many: possibly a blank{% endif %}">
+             aria-label="{{ where }}, {% if not v %}empty{% else %}{{ 'blank tile ' if v.islower() else 'tile ' }}{{ v | upper }}{% if (r, c) in locked %}, confirmed{% elif (r, c) in open_tiles and game.started %}, not confirmed yet{% endif %}{% endif %}{% if needs_review[r][c] %}, the reader is unsure{% endif %}{% if v and v | upper in suspect_letters and v.isupper() %}, this letter may be one tile too many: possibly a blank{% endif %}">
       {% endif %}
       </div>
       {% endfor %}

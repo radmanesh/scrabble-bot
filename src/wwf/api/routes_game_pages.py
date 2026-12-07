@@ -339,7 +339,7 @@ async def solve_game(request: Request, svc: Services, game: Game) -> None:
 @router.post("/game/{game_id}/board")
 async def board_submit(request: Request, game_id: str) -> Response:
     """Everything the board form can do: the squares and rack on the page are taken first
-    (squares of confirmed turns are ignored), then the action runs."""
+    (a change to a confirmed tile corrects the history), then the action runs."""
     game = _game_or_page(request, game_id)
     if isinstance(game, HTMLResponse):
         return game

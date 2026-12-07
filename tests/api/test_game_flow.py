@@ -44,16 +44,19 @@ def test_starting_position_locks_the_board(client: TestClient, services: Service
     assert (start.kind, start.tiles, start.points) == ("start", 5, 0)
     assert game.phase == "my_turn" and game.base_board[7][5:10] == list("HELLO")
     html = client.get(f"/game/{gid}").text
-    assert html.count(" readonly") == 5  # the five locked squares
+    assert " readonly" not in html  # every square can be edited, confirmed ones included
+    assert html.count("cell DW locked") + html.count(" locked") >= 5
 
 
-def test_locked_squares_ignore_edits(client: TestClient, services: Services) -> None:
+def test_a_confirmed_square_can_be_corrected(client: TestClient, services: Services) -> None:
     gid = started_game(client)
-    # the page posts HELLS and an extra tile; the locked S-for-O edit is dropped, the new tile kept
+    # the page posts HELLS and an extra tile: the confirmed O becomes S, the new tile is kept
     client.post(f"/game/{gid}/board", data=form({7: (5, "HELLS"), 8: (5, "A")}, "SATIRE?"))
     game = services.game(gid)
-    assert game.board[7][5:10] == list("HELLO") and game.board[8][5] == "A"
-    assert game.open_source == "grid"
+    assert game.board[7][5:10] == list("HELLS") and game.board[8][5] == "A"
+    assert game.base_board[7][5:10] == list("HELLS") and game.base_board[8][5] is None
+    assert game.open_source == "grid"  # the correction is not part of the open turn
+    assert game.turns[0].kind == "start" and len(game.turns) == 1
 
 
 def test_start_with_opponent_to_move(client: TestClient, services: Services) -> None:
