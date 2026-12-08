@@ -70,9 +70,10 @@ async function forward(request, url) {
     method: "POST", body: form, headers: { "X-WWF-State": "1" }, credentials: "same-origin",
   });
   if (!reply.ok) {
+    const said = (await reply.text().catch(() => "")).slice(0, 160).replace(/\s+/g, " ");
     return failed(new Error(reply.status === 413
       ? "That was too large to send. Try a smaller picture."
-      : "The server could not do that (" + reply.status + ")."));
+      : "The server could not do that (" + reply.status + ")" + (said ? ": " + said : "") + "."));
   }
   const result = await reply.json();
   await wwfStore.apply({

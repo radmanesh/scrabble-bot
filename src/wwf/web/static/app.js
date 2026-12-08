@@ -35,6 +35,19 @@
     }
   }
 
+  // What a failed reply says (the server's JSON error: which field, and what was wrong with it).
+  function why(text) {
+    try {
+      const e = JSON.parse(text);
+      const d = Array.isArray(e.detail)
+        ? e.detail.map((x) => (x.loc || []).join(".") + " " + (x.msg || "")).join("; ")
+        : JSON.stringify(e.detail || e.error || "");
+      return " - " + (e.error || "") + (d ? ": " + d : "");
+    } catch (x) {
+      return text ? " - " + text.slice(0, 120).replace(/\s+/g, " ") : "";
+    }
+  }
+
   // With stay=true (fixture collection with the webcam), a successful upload refreshes the banner
   // in place instead of leaving the page, so the camera stays open for the next picture.
   async function sendImage(action, blob, source, stay) {
@@ -55,7 +68,8 @@
         new FormData(boardForm).forEach((v, k) => { if (k.startsWith("c-")) body.append(k, v); });
       }
       const res = await fetch(action, { method: "POST", body: body });
-      const doc = new DOMParser().parseFromString(await res.text(), "text/html");
+      const text = await res.text();
+      const doc = new DOMParser().parseFromString(text, "text/html");
       // Success is always a redirect. Safari reports one from a service worker only by its address.
       const moved = res.redirected || res.url !== new URL(action, location.href).href;
       if (res.ok && moved) {
@@ -68,7 +82,8 @@
         return;
       }
       const msg = doc.querySelector(".notice.error");
-      throw new Error(msg ? msg.textContent.trim() : "Upload failed (" + res.status + ").");
+      if (msg) throw new Error(msg.textContent.trim());
+      throw new Error("Upload failed (" + res.status + ")" + why(text) + ".");
     } catch (e) {
       if (error) { error.textContent = e.message; error.hidden = false; }
       if (progress) progress.hidden = true;
