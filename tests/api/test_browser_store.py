@@ -37,6 +37,7 @@ class Browser:
         data: dict[str, Any] | None = None,
         image: bytes | None = None,
         picture: str | None = None,
+        header: str | None = None,
     ) -> dict[str, Any]:
         body, content_type = b"", ""
         if image is not None:
@@ -44,6 +45,8 @@ class Browser:
                 "POST", url, files={"image": ("b.png", image, "image/png")}, data=data
             )
             body, content_type = request.read(), request.headers["content-type"]
+            if header is not None:  # what a phone's service worker may pass on instead
+                content_type = header
         elif data is not None:
             body = urlencode(data, doseq=True).encode()
             content_type = "application/x-www-form-urlencoded"
@@ -276,3 +279,18 @@ def test_with_no_passcode_set_up_nobody_changes_the_list(
     gid = _opponent_game(browser)
     assert browser.send("POST", f"/game/{gid}/compose/record", _word("HELLOZQ"))["status"] == 303
     assert not svc.dictionaries.get().contains("HELLOZQ")
+
+
+@pytest.mark.parametrize("header", ["", "multipart/form-data"])
+def test_a_picture_is_read_when_the_phone_drops_the_boundary(
+    browser: Browser, png_bytes: bytes, header: str
+) -> None:
+    sent = browser.send("POST", "/upload", image=png_bytes, header=header)
+    assert sent["status"] == 303 and "/game/" in str(sent["location"])
+
+
+def test_a_refused_form_says_what_arrived(browser: Browser) -> None:
+    sent = browser.send("POST", "/upload", data={"source": "photo"})
+    assert sent["status"] == 422
+    got = json.loads(sent["text"])["received"]
+    assert got["bytes"] > 0 and got["content_type"] == "application/x-www-form-urlencoded"

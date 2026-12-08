@@ -97,10 +97,21 @@ async def handle(app: FastAPI, svc: Services, request: Request) -> Response:
     had_pictures = set(store.memory_pictures())
     scoped = copy.copy(svc)  # shares the solvers, word lists and reader
     scoped.games = store
-    status, headers, content = await dispatch(
-        app, request, scoped, method, url, str(form.get("content_type", "")), body
-    )
+    content_type = with_boundary(str(form.get("content_type", "")), body) if body else ""
+    status, headers, content = await dispatch(app, request, scoped, method, url, content_type, body)
     after = store.snapshot()
+    if status == 422 and content.startswith(b"{"):
+        # a refused form: say what arrived, so a phone that sends something odd can be diagnosed
+        try:
+            said = json.loads(content)
+            said["received"] = {
+                "content_type": content_type,
+                "bytes": len(body),
+                "starts": body[:60].decode("latin-1"),
+            }
+            content = json.dumps(said).encode()
+        except ValueError:
+            pass
 
     def header(name: bytes) -> str | None:
         return next((v.decode("latin-1") for k, v in headers if k.lower() == name), None)
@@ -134,6 +145,21 @@ async def handle(app: FastAPI, svc: Services, request: Request) -> Response:
         if name.lower() == b"set-cookie":  # the settings cookie
             response.headers.append("set-cookie", value.decode("latin-1"))
     return response
+
+
+def with_boundary(content_type: str, body: bytes) -> str:
+    """The body's content type, with the multipart boundary put back when it went missing.
+
+    Some phones' service workers hand over a FormData request without its Content-Type, or with
+    no boundary in it, and the form can't be read without that. The boundary is the first line
+    of the body, so it can be recovered from there."""
+    kind = content_type.split(";")[0].strip().lower()
+    if "boundary=" in content_type.lower() or kind not in ("", "multipart/form-data"):
+        return content_type
+    first = body[:200].split(b"\r\n", 1)[0]
+    if first.startswith(b"--") and len(first) > 2 and body[len(first) : len(first) + 2] == b"\r\n":
+        return "multipart/form-data; boundary=" + first[2:].decode("latin-1")
+    return content_type
 
 
 async def dispatch(

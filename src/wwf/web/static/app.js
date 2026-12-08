@@ -42,7 +42,11 @@
       const d = Array.isArray(e.detail)
         ? e.detail.map((x) => (x.loc || []).join(".") + " " + (x.msg || "")).join("; ")
         : JSON.stringify(e.detail || e.error || "");
-      return " - " + (e.error || "") + (d ? ": " + d : "");
+      const got = e.received
+        ? " [server got " + e.received.bytes + " bytes, type " + JSON.stringify(e.received.content_type) +
+          ", starts " + JSON.stringify(e.received.starts) + "]"
+        : "";
+      return " - " + (e.error || "") + (d ? ": " + d : "") + got;
     } catch (x) {
       return text ? " - " + text.slice(0, 120).replace(/\s+/g, " ") : "";
     }
@@ -83,7 +87,8 @@
       }
       const msg = doc.querySelector(".notice.error");
       if (msg) throw new Error(msg.textContent.trim());
-      throw new Error("Upload failed (" + res.status + ")" + why(text) + ".");
+      throw new Error("Upload failed (" + res.status + ")" + why(text) + " [sent " + image.size +
+        " bytes, " + (image.type || "no type") + "].");
     } catch (e) {
       if (error) { error.textContent = e.message; error.hidden = false; }
       if (progress) progress.hidden = true;

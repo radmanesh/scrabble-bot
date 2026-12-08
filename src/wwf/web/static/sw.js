@@ -44,6 +44,7 @@ async function forward(request, url) {
   form.append("method", request.method);
   form.append("url", url.pathname + url.search);
   if (request.method === "POST") {
+    // some phones leave the multipart boundary out of the header: the server finds it in the body
     form.append("content_type", request.headers.get("content-type") || "");
     form.append("body", new Blob([await request.arrayBuffer()]), "body");
   }
