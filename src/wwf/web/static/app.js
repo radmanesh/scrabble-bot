@@ -677,6 +677,32 @@
     });
   }
 
+  // --- games page: delete the ticked games together -----------------------------------------
+  function initBulkDelete() {
+    const form = document.getElementById("delete-games");
+    if (!form) return;
+    const NAMED = 10;  // a longer list would push the question off a phone's dialog
+    const boxes = Array.from(document.querySelectorAll('.card-select input'));
+    const button = document.getElementById("delete-selected");
+    const count = document.getElementById("selected-count");
+    const update = () => {
+      const picked = boxes.filter((b) => b.checked);
+      const n = picked.length;
+      const games = n === 1 ? "1 game" : `${n} games`;
+      button.disabled = n === 0;
+      button.textContent = n ? `Delete ${games}` : "Delete selected";
+      count.textContent = n ? `${n} selected` : "";
+      // the names matter: the filter can be hiding a ticked game
+      const names = picked.slice(0, NAMED).map((b) => `• ${b.dataset.gameName}`);
+      if (n > NAMED) names.push(`…and ${n - NAMED} more`);
+      form.dataset.confirm = `Are you sure you want to delete ${games}?\n\n${names.join("\n")}\n\n` +
+        "Their history and pictures go too. This can't be undone.";
+    };
+    boxes.forEach((b) => b.addEventListener("change", update));
+    window.addEventListener("pageshow", update);  // Back can bring ticks with it
+    update();
+  }
+
   // --- finding moves can take a few seconds: say so and don't let it be sent twice ------------
   function initBusyForms() {
     document.querySelectorAll("form").forEach((form) => {
@@ -704,6 +730,7 @@
   document.addEventListener("DOMContentLoaded", () => {
     initConfirms();
     initGameFilter();
+    initBulkDelete();
     initBusyForms();
     initImageForms();
     initImportPreview();

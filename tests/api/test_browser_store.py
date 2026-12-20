@@ -159,6 +159,13 @@ def test_a_game_is_played_and_deleted(browser: Browser) -> None:
     assert browser.games == {}
 
 
+def test_ticked_games_are_deleted_from_the_browser(browser: Browser) -> None:
+    first, second, kept = browser.new_game(), browser.new_game(), browser.new_game()
+    result = browser.send("POST", "/games/delete", {"game": [first, second]})
+    assert sorted(result["deleted"]) == sorted([first, second])
+    assert list(browser.games) == [kept]
+
+
 def test_pictures_go_to_the_browser_and_come_back_when_read(
     client: TestClient, browser: Browser, reader: FakeReader, png_bytes: bytes
 ) -> None:

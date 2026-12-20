@@ -98,7 +98,8 @@ same thing: an **open turn**, which stays editable until you **confirm** it.
 **Games (`/`)** shows each game as a card: a thumbnail of its saved board (unconfirmed tiles are
 dashed), whether it is your turn or the opponent's, the score as *You* and *Opponent*, when it was
 last played, and **Continue game**. **More** on a card holds Rename and Delete (Delete names the
-game and asks first). With more than four games a filter box narrows them by name. **New game**
+game and asks first). To delete several at once, tick the box on each card and press **Delete n
+games** at the top; it lists them and asks first. With more than four games a filter box narrows them by name. **New game**
 beside the title offers:
 
 - **Take a photo of the board**, the main way. On a phone it opens the camera app; on a computer
@@ -195,7 +196,7 @@ Everything works without JavaScript except:
 - the live preview of a typed word (without it, **Check the word** draws it after a page load)
 - choosing a suggestion without a page load, the single board tab stop and the Larger board mode
 - the picture preview step, the webcam viewfinder and downscaling
-- the games filter, and the delete confirmation
+- the games filter, the count of ticked games, and the delete confirmation
 
 Without JavaScript, pick the picture and press the button that appears under it.
 

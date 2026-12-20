@@ -200,6 +200,25 @@ def test_card_delete_names_the_game_and_rename_is_a_separate_form(client: TestCl
     assert f'action="/game/{gid}/rename"' in html and f'action="/game/{gid}/delete"' in html
 
 
+def test_ticked_games_are_deleted_together(client: TestClient, services: Services) -> None:
+    first, second, kept = new_game(client), new_game(client), new_game(client)
+    html = client.get("/").text
+    assert 'action="/games/delete"' in html
+    assert html.count('type="checkbox" name="game"') == 3
+    r = client.post("/games/delete", data={"game": [first, second, "gone"]},
+                    follow_redirects=False)  # fmt: skip
+    assert r.status_code == 303 and r.headers["location"] == "/"
+    assert [g.id for g in services.games.saved()] == [kept]
+
+
+def test_deleting_with_nothing_ticked_changes_nothing(
+    client: TestClient, services: Services
+) -> None:
+    gid = new_game(client)
+    assert client.post("/games/delete", follow_redirects=False).status_code == 303
+    assert [g.id for g in services.games.saved()] == [gid]
+
+
 def test_home_without_games_still_starts_with_the_camera(client: TestClient) -> None:
     html = client.get("/").text
     assert "Start a game" in html and 'class="game-cards"' not in html

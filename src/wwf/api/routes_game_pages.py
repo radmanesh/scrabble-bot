@@ -779,3 +779,12 @@ def rename(request: Request, game_id: str, name: str = Form("")) -> Response:
 def delete(request: Request, game_id: str) -> Response:
     get_services(request).games.delete(game_id)
     return _redirect("/")
+
+
+@router.post("/games/delete")
+def delete_selected(request: Request, game: list[str] = Form(default=[])) -> Response:
+    """Delete the games ticked on the games page. Ones already gone are passed over."""
+    store = get_services(request).games
+    for game_id in game:
+        store.delete(game_id)
+    return _redirect("/")
