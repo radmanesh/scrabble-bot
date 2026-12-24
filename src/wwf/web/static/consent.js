@@ -8,9 +8,9 @@
 
   const ANALYTICS_KEY = "stcm.consent.analytics";
   const TRACKING_COOKIE = /^(_ga|_ga_.+|_gid)$/;
-  const description = "<p>With your consent, this site uses Google Analytics to see how " +
-    "visitors use it. Your boards, racks and pictures are never sent. Nothing is loaded " +
-    "unless you accept.</p>";
+  // The wording and colours follow the banner as customised on silktide.com.
+  const description = "<p>We use cookies on our site to enhance your user experience and " +
+    "analyze our traffic.</p>";
   let granted = false;
   let configured = false;
   let scrollY = 0;
@@ -51,13 +51,15 @@
       {
         id: "essential",
         label: "Essential",
-        description: "<p>Keeps your games in this browser and remembers this choice.</p>",
+        description: "<p>These cookies are necessary for the website to function properly and " +
+          "cannot be switched off. They help with things like setting your privacy preferences.</p>",
         required: true,
       },
       {
         id: "analytics",
         label: "Analytics",
-        description: description,
+        description: "<p>These cookies help us improve the site by tracking which pages are most " +
+          "popular and how visitors move around the site.</p>",
         defaultValue: false,
         gtag: "analytics_storage",
         scripts: [{ url: "https://www.googletagmanager.com/gtag/js?id=" + gaId, load: "async" }],
@@ -95,16 +97,19 @@
       prompt: {
         accessibleLabel: "Cookie consent",
         description: description,
-        acceptAllButtonText: "Accept",
-        acceptAllButtonAccessibleLabel: "Accept analytics",
-        rejectNonEssentialButtonText: "Reject",
-        rejectNonEssentialButtonAccessibleLabel: "Reject analytics",
+        acceptAllButtonText: "Accept all",
+        acceptAllButtonAccessibleLabel: "Accept all cookies",
+        rejectNonEssentialButtonText: "Reject non-essential",
+        rejectNonEssentialButtonAccessibleLabel: "Reject all non-essential cookies",
         preferencesButtonText: "Preferences",
-        preferencesButtonAccessibleLabel: "Cookie preferences",
+        preferencesButtonAccessibleLabel: "Toggle preferences",
       },
       preferences: {
-        title: "Cookie settings",
-        description: "<p>You can change this at any time from the link at the bottom of each page.</p>",
+        title: "Customize your cookie preferences",
+        description: "<p>We respect your right to privacy. You can choose not to allow some types " +
+          "of cookies. Your cookie preferences will apply across our website.</p>",
+        saveButtonText: "Save and close",
+        saveButtonAccessibleLabel: "Save your cookie preferences",
       },
     },
   });
