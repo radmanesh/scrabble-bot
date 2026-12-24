@@ -378,6 +378,17 @@ Vercel CLI, which deploys the files in your folder whether or not they are commi
 
 To try this mode locally: `WWF_STORAGE=browser uv run wwf-serve`.
 
+### Analytics
+
+Visits are not counted unless you set `WWF_GA_MEASUREMENT_ID` to a Google Analytics 4 measurement
+id. With it set, every page shows a consent banner
+([Silktide Consent Manager](https://github.com/silktide/consent-manager), copied into
+`static/vendor/silktide/`), and Google's script is requested only after a visitor accepts. A
+"Cookie settings" link at the bottom of each page reopens the choice. Boards, racks and pictures
+are never sent, and every game page is reported as `/game/_`, so game ids stay in the browser.
+Without the variable there is no banner and no outside request. The logic is in
+`static/consent.js`.
+
 ## Health check
 
 `GET /api/v1/health` returns `{status, dictionary_id, dictionary_words, model_loaded, games}`.
@@ -742,6 +753,7 @@ This file is described under [Dictionaries](#dictionaries).
 | `WWF_BOARD_CONFIG` | Board config file in `config/` to use, e.g. `wwf_classic.json` |
 | `WWF_STORAGE` | `browser` keeps games in each user's browser ([Hosting on Vercel](#hosting-on-vercel)) |
 | `WWF_PASSCODE` | Needed to add or remove words. Required on a hosted deploy; optional on your own computer |
+| `WWF_GA_MEASUREMENT_ID` | A Google Analytics 4 measurement id (`G-XXXXXXXXXX`). Optional; see [Analytics](#analytics) |
 | `KV_REST_API_URL`, `KV_REST_API_TOKEN` | Redis for shared forced and removed words (`UPSTASH_REDIS_REST_URL` and `_TOKEN` also work) |
 | `REDIS_URL` | The same, as a `redis://` or `rediss://` address, when there is no HTTPS pair |
 

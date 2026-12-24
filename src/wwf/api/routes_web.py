@@ -20,7 +20,7 @@ from wwf.api.app import WEB_DIR, run_blocking
 from wwf.api.app import services as get_services
 from wwf.api.games import Game
 from wwf.api.schemas import BOARD_SIZE, MAX_RACK, BoardGrid, check_rack
-from wwf.api.services import ApiError, Services
+from wwf.api.services import ApiError, Services, ga_measurement_id
 from wwf.core.config import MODE_LABELS
 
 router = APIRouter(include_in_schema=False)
@@ -69,6 +69,7 @@ def _render(request: Request, name: str, status: int = 200, **ctx: Any) -> HTMLR
     ctx.setdefault("size", BOARD_SIZE)
     ctx.setdefault("browser_storage", svc.settings.browser_storage)
     ctx.setdefault("words_unlocked", passcode.may_change_words(request))
+    ctx.setdefault("ga_measurement_id", ga_measurement_id(svc.settings.ga_measurement_id))
     return templates.TemplateResponse(request, name, ctx, status_code=status)
 
 

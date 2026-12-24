@@ -8,6 +8,7 @@ from __future__ import annotations
 import inspect
 import io
 import logging
+import re
 import threading
 import time
 from collections.abc import Callable
@@ -73,6 +74,16 @@ class Settings:
     retrain: bool = True  # False reads pictures with the model as it is and never rebuilds it
     browser_storage: bool = False  # games live in each user's browser (see browser_store)
     passcode: str | None = None  # needed to change the word list (see passcode)
+    ga_measurement_id: str | None = None  # Google Analytics 4, loaded only after consent
+
+
+GA_MEASUREMENT_ID = re.compile(r"G-[A-Z0-9]{4,20}")
+
+
+def ga_measurement_id(value: str | None) -> str | None:
+    """The id if it looks like one. It ends up in a script address, so anything else is dropped."""
+    value = (value or "").strip()
+    return value if GA_MEASUREMENT_ID.fullmatch(value) else None
 
 
 def unavailable_recognition(warning: str = "recognition_unavailable") -> RecognitionResultOut:

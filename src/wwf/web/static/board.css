@@ -446,3 +446,14 @@ select { max-width: 100%; }
 
 /* browser storage: export and import, under the games */
 #backup { margin-top: 14px; }
+
+/* Consent banner (vendor/silktide): follow the app's colours; the footer link replaces its icon. */
+.site-footer { max-width: 1100px; margin: 0 auto; padding: 0 16px 24px; font-size: 0.9rem; }
+.site-footer button.link { min-height: 44px; padding: 4px 0; }
+html #stcm-wrapper {
+  --fontFamily: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --primaryColor: var(--accent); --backgroundColor: var(--card); --textColor: var(--ink);
+}
+/* Silktide writes button text in the background colour, which the app's blue is too dark for. */
+@media (prefers-color-scheme: dark) { html #stcm-wrapper { --primaryColor: #7fb0ff; } }
+html #stcm-wrapper #stcm-icon { display: none !important; }
