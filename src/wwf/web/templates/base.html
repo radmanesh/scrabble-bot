@@ -12,6 +12,11 @@
   <script src="/static/backup.js" defer></script>
   <script>try { sessionStorage.removeItem("wwf.bootstrap"); } catch (e) {}</script>
   {% endif %}
+  {% if ga_measurement_id %}
+  <link rel="stylesheet" href="/static/vendor/silktide/silktide-consent-manager.css">
+  <script src="/static/vendor/silktide/silktide-consent-manager.js" defer></script>
+  <script src="/static/consent.js" data-ga-id="{{ ga_measurement_id }}" defer></script>
+  {% endif %}
 </head>
 <body class="{% block body_class %}{% endblock %}">
   <a class="skip-link" href="#main">Skip to the page</a>
@@ -30,5 +35,10 @@
     {% endif %}
     {% block content %}{% endblock %}
   </main>
+  {% if ga_measurement_id %}
+  <footer class="site-footer">
+    <button type="button" class="link" id="cookie-settings" hidden>Cookie settings</button>
+  </footer>
+  {% endif %}
 </body>
 </html>

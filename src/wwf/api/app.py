@@ -21,7 +21,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from wwf.api.schemas import HealthResponse
-from wwf.api.services import ApiError, Recognizer, Services, Settings
+from wwf.api.services import ApiError, Recognizer, Services, Settings, ga_measurement_id
 from wwf.api.shared_words import shared_words_from_env
 from wwf.core.config import assets_dir, load_board_config, project_root
 from wwf.core.dictionary import DictionaryRegistry, default_dictionary_registry
@@ -77,11 +77,15 @@ def create_app(
         # WWF_STORAGE=browser is for a hosted deploy: each user's games stay in their browser.
         model_path = assets_dir() / "models" / "reader.npz"
         passcode = os.environ.get("WWF_PASSCODE", "").strip() or None
+        ga_id = ga_measurement_id(os.environ.get("WWF_GA_MEASUREMENT_ID"))
+        if os.environ.get("WWF_GA_MEASUREMENT_ID") and ga_id is None:
+            log.warning("WWF_GA_MEASUREMENT_ID does not look like G-XXXXXXXXXX: analytics is off")
         if os.environ.get("WWF_STORAGE") == "browser":
             settings = Settings(
                 model_path=model_path,
                 browser_storage=True,
                 passcode=passcode,
+                ga_measurement_id=ga_id,
                 retrain=False,
                 max_upload_bytes=BROWSER_MAX_UPLOAD_BYTES,
             )
@@ -92,6 +96,7 @@ def create_app(
                 games_dir=Path(games) if games else project_root() / "data" / "games",
                 archive_dir=assets_dir() / "archive",
                 passcode=passcode,
+                ga_measurement_id=ga_id,
             )
     cfg = load_board_config()
     if recognizer is None and settings.model_path is not None:
