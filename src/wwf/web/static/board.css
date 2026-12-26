@@ -450,10 +450,10 @@ select { max-width: 100%; }
 /* Consent banner (vendor/silktide): follow the app's colours; the footer link replaces its icon. */
 .site-footer { max-width: 1100px; margin: 0 auto; padding: 0 16px 24px; font-size: 0.9rem; }
 .site-footer button.link { min-height: 44px; padding: 4px 0; }
+/* The colours chosen for the banner on silktide.com. */
 html #stcm-wrapper {
-  --fontFamily: system-ui, -apple-system, "Segoe UI", sans-serif;
-  --primaryColor: var(--accent); --backgroundColor: var(--card); --textColor: var(--ink);
+  --boxShadow: -5px 5px 10px 0px #00000012, 0px 0px 50px 0px #0000001a;
+  --fontFamily: Helvetica Neue, Segoe UI, Arial, sans-serif;
+  --primaryColor: #afe3ff; --backgroundColor: #070219; --textColor: #e5f6fa;
 }
-/* Silktide writes button text in the background colour, which the app's blue is too dark for. */
-@media (prefers-color-scheme: dark) { html #stcm-wrapper { --primaryColor: #7fb0ff; } }
 html #stcm-wrapper #stcm-icon { display: none !important; }

@@ -386,8 +386,9 @@ id. With it set, every page shows a consent banner
 `static/vendor/silktide/`), and Google's script is requested only after a visitor accepts. A
 "Cookie settings" link at the bottom of each page reopens the choice. Boards, racks and pictures
 are never sent, and every game page is reported as `/game/_`, so game ids stay in the browser.
-Without the variable there is no banner and no outside request. The logic is in
-`static/consent.js`.
+Without the variable there is no banner and no outside request. The logic and the banner's wording
+are in `static/consent.js`; its colours, chosen on silktide.com, are at the end of
+`static/board.css`.
 
 ## Health check
 
